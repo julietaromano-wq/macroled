@@ -2231,3 +2231,8 @@ button.ai-launch,
   .ai-head-sub{font-size:15px !important;}
   .ai-form{padding:12px 14px max(14px,env(safe-area-inset-bottom)) !important;}
 }
+
+/* Tipo de descarga: selección única (radio) — círculo con punto, igual que el radio del drawer mobile. */
+.cb-wrap.is-radio .box{border-radius:50% !important;}
+.cb-wrap.is-radio input:checked + .box{background:#fff !important;border-color:var(--navy) !important;}
+.cb-wrap.is-radio input:checked + .box::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--navy);}

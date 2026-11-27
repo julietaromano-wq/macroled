@@ -117,6 +117,8 @@ function parseImages(doc){
 let allItems = []; // productos + catálogos, ya expandidos a nivel "un descargable = un ítem"
 
 const FACET_FIELDS_UI = ["tipo_descarga", "tipo_archivo", "macrofamilia"];
+// Facets de selección única (radio): solo una opción activa a la vez.
+const SINGLE_SELECT_FIELDS = new Set(["tipo_descarga"]);
 const FACET_LABELS_UI = { tipo_descarga: "Tipo de descarga", tipo_archivo: "Tipo de archivo", macrofamilia: "Macrofamilia" };
 const FACET_ICONS_UI = { tipo_descarga: ICON_DOWNLOAD, tipo_archivo: ICON_FILE, macrofamilia: ICON_GRID };
 
@@ -609,13 +611,15 @@ function renderFacets(searchFilteredList){
     const group = document.createElement("div");
     group.className = "facet-group" + (isOpen ? "" : " collapsed");
 
+    // "Tipo de descarga" es de selección única (radio): la card muestra solo una pestaña activa.
+    const isRadio = SINGLE_SELECT_FIELDS.has(field);
     const rowsHtml = counts.map(([value, count]) => {
       const checked = state.selected[field].has(value) ? "checked" : "";
       return `
         <label class="facet-row${state.selected[field].has(value) ? " active" : ""}">
-          <span class="cb-wrap">
-            <input type="checkbox" data-field="${field}" data-value="${value}" ${checked}>
-            <span class="box">${ICON_CHECK}</span>
+          <span class="cb-wrap${isRadio ? " is-radio" : ""}">
+            <input type="${isRadio ? "radio" : "checkbox"}" name="${field}" data-field="${field}" data-value="${value}" ${checked}>
+            <span class="box">${isRadio ? "" : ICON_CHECK}</span>
           </span>
           <span class="facet-label">${value}</span><span class="count">${count}</span>
         </label>
@@ -644,6 +648,20 @@ function renderFacets(searchFilteredList){
     cb.addEventListener("change", () => {
       const { field, value } = cb.dataset;
       if(cb.checked) state.selected[field].add(value); else state.selected[field].delete(value);
+      state.page = 1;
+      render();
+    });
+  });
+
+  // Radio: reemplaza la selección; volver a tocar la opción activa la quita.
+  panel.querySelectorAll('input[type="radio"]').forEach(rb => {
+    rb.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const { field, value } = rb.dataset;
+      const set = state.selected[field];
+      const yaActiva = set.size === 1 && set.has(value);
+      set.clear();
+      if(!yaActiva) set.add(value);
       state.page = 1;
       render();
     });
@@ -1254,11 +1272,12 @@ function openDetailScreen(field){
   const baseParaEsteGrupo = applyFacetFilters(searchFiltered, field, state.pending);
   const counts = computeFacetCounts(field, baseParaEsteGrupo);
 
+  const isRadio = SINGLE_SELECT_FIELDS.has(field);
   bodyEl.innerHTML = counts.map(([value, count]) => {
     const checked = state.pending[field].has(value);
     return `
       <div class="fmn-option-row${checked ? " active" : ""}" data-value="${value}">
-        <span class="fmn-checkbox">${checked ? ICON_CHECK : ""}</span>
+        ${isRadio ? `<span class="fmn-radio"></span>` : `<span class="fmn-checkbox">${checked ? ICON_CHECK : ""}</span>`}
         <span>${value}</span><span class="fmn-count">${count}</span>
       </div>
     `;
@@ -1267,7 +1286,12 @@ function openDetailScreen(field){
   bodyEl.querySelectorAll(".fmn-option-row").forEach(row => {
     row.addEventListener("click", () => {
       const val = row.dataset.value;
-      if(state.pending[field].has(val)) state.pending[field].delete(val);
+      if(isRadio){
+        // Selección única: reemplaza; volver a tocar la activa la quita.
+        const yaActiva = state.pending[field].size === 1 && state.pending[field].has(val);
+        state.pending[field].clear();
+        if(!yaActiva) state.pending[field].add(val);
+      }else if(state.pending[field].has(val)) state.pending[field].delete(val);
       else state.pending[field].add(val);
       renderMobileFilters();
       openDetailScreen(field);
