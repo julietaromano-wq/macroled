@@ -433,12 +433,12 @@ html.mm-scroll-lock body {
   #mm-ts-search-results .ts-arrow { flex-shrink: 0; color: #8a8580; display: flex; }
   #mm-ts-search-results .ts-nuevo {
     display: inline-block;
-    background: #ecd87f;
-    color: #3a3a3a;
+    background: #ddca97;
+    color: #16294f;
     font-size: 10px;
     font-weight: 600;
-    padding: 1px 6px;
-    border-radius: 8px;
+    padding: 4px 8px; line-height: 1;
+    border-radius: 999px;
     margin-left: 6px;
     vertical-align: middle;
   }
@@ -671,10 +671,10 @@ html.mm-scroll-lock body {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   line-height: 1;
-  background: #ecd87f;
+  background: #ddca97;
   color: var(--mm-text);
-  padding: 4px 6px 3px;
-  border-radius: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
 }
 .mm-tab-smart {
   display: inline-flex;
@@ -686,10 +686,10 @@ html.mm-scroll-lock body {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   line-height: 1;
-  background: linear-gradient(135deg, #00bdff, #0090c7);
+  background: #0090c7;
   color: #fff;
-  padding: 4px 6px 3px;
-  border-radius: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
 }
 .mm-tile-badges {
   position: absolute;
@@ -1110,8 +1110,8 @@ a.mm-group-label:hover {
 #mm-mobile .search-overlay-body .ts-sku { font-size: 12px; color: #8a94a0; margin-top: 2px; }
 #mm-mobile .search-overlay-body .ts-arrow { flex-shrink: 0; color: #8a94a0; display: flex; }
 #mm-mobile .search-overlay-body .ts-nuevo {
-  display: inline-block; background: #ecd87f; color: #3a3a3a;
-  font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 8px; margin-left: 6px;
+  display: inline-block; background: #ddca97; color: #16294f;
+  font-size: 10px; font-weight: 600; padding: 4px 8px; line-height: 1; border-radius: 999px; margin-left: 6px;
 }
 #mm-mobile .search-overlay-body .ts-row-more,
 #mm-mobile .search-overlay-body .ts-row-footer {
