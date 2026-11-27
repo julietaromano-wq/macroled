@@ -156,8 +156,8 @@ const MEGAMENU_DATA = [
         { name: "Highbay Standard", count: "4 Productos", img: `${CDN}/filters:format(webp)/MACROLED/250/SHB-200W.png`, href: "#" },
       ]},
       { group: "Paneles", href: "/productos?macrofamilia=Luminarias+de+Proyecto&familia=Paneles", items: [
-        { name: "Downlight PRO", count: "2 Productos", img: `${CDN}/500x500/filters:format(webp)/MACROLED/WEB/PDLR-36W-830-WW_FRONT.webp`, href: "/productos?macrofamilia=Luminarias+de+Proyecto&familia=Paneles&subfamilia=Downlight&categoria=Downlight+PRO&categoria=Drivers", isNew: true },
-        { name: "Downlight Standard", count: "2 Productos", img: `${CDN}/500x500/filters:format(webp)/MACROLED/WEB/SDLR-36W-830-WW_FRONT.webp`, href: "/productos?macrofamilia=Luminarias+de+Proyecto&familia=Paneles&subfamilia=Downlight&categoria=Downlight+Standard&categoria=Drivers", isNew: true },
+        { name: "Downlight PRO", count: "2 Productos", img: `${CDN}/500x500/filters:format(webp)/MACROLED/WEB/PDLR-36W-830-WW_FRONT.webp`, href: "/productos?macrofamilia=Luminarias+de+Proyecto&familia=Paneles&subfamilia=Downlight+PRO", isNew: true },
+        { name: "Downlight Standard", count: "2 Productos", img: `${CDN}/500x500/filters:format(webp)/MACROLED/WEB/SDLR-36W-830-WW_FRONT.webp`, href: "/productos?macrofamilia=Luminarias+de+Proyecto&familia=Paneles&subfamilia=Downlight+Standard", isNew: true },
         { name: "Gran Formato Backlight 36W", count: "2 Productos", img: `${CDN}/250x250/MACROLED/WEB/GRAN-FORMATO-P40.webp`, href: "/productos?macrofamilia=Luminarias+de+Proyecto&familia=Paneles&subfamilia=Backlight+36W", isNew: true },
         { name: "Gran Formato 40W", count: "4 Productos", img: `${CDN}/250x250/MACROLED/WEB/GRAN-FORMATO-P40.webp`, href: "/productos?macrofamilia=Luminarias+de+Proyecto&familia=Paneles&subfamilia=Gran+Formato+40W" },
         { name: "Gran Formato 48W", count: "4 Productos", img: `${CDN}/250x250/MACROLED/WEB/GRAN-FORMATO-P40.webp`, href: "/productos?macrofamilia=Luminarias+de+Proyecto&familia=Paneles&subfamilia=Gran+Formato+48W" },

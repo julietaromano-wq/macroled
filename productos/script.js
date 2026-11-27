@@ -135,8 +135,8 @@ const MEGAMENU_NEW_FACETS_FALLBACK = [
   { field: "subfamilia", value: "Reflectores PRO 2026", macrofamilia: "Luminarias Exterior", familia: "Reflectores" },
   { field: "familia", value: "Highbay PRO 2026", macrofamilia: "Luminarias de Proyecto" },
   { field: "subfamilia", value: "Highbay PRO 2026", macrofamilia: "Luminarias de Proyecto", familia: "Galponeras" },
-  { field: "categoria", value: "Downlight PRO", macrofamilia: "Luminarias de Proyecto", familia: "Paneles" },
-  { field: "categoria", value: "Downlight Standard", macrofamilia: "Luminarias de Proyecto", familia: "Paneles" },
+  { field: "subfamilia", value: "Downlight PRO", macrofamilia: "Luminarias de Proyecto", familia: "Paneles" },
+  { field: "subfamilia", value: "Downlight Standard", macrofamilia: "Luminarias de Proyecto", familia: "Paneles" },
   { field: "subfamilia", value: "Backlight 36W", macrofamilia: "Luminarias de Proyecto", familia: "Paneles" },
   { field: "subfamilia", value: "Standard", macrofamilia: "Luminarias de Proyecto", familia: "Luz de Calle" },
   { field: "subfamilia", value: "Lumax", macrofamilia: "Luminarias de Proyecto", familia: "Luz de Calle" },
@@ -1007,11 +1007,19 @@ function sortFamiliaCounts(counts, macro){
 
 function panelesSubfamiliaRank(value){
   const key = normalizeFamiliaOrderKey(value);
+  /* Mismo orden que el menú: Downlight PRO, Standard, Driver para Downlight,
+     Gran Formato 36W / 40W / 48W y, al final, Driver de Emergencia. */
+  if(key.includes("emergencia")) return 100;
+  if(key.includes("downlight") && key.includes("pro")) return -6;
+  if(key.includes("downlight") && key.includes("standard")) return -5;
+  if(key.includes("driver") && key.includes("downlight")) return -4;
+  if(/(^|\s)36\s*w/.test(key) && !key.includes("cct")) return -3;
+  if(/(^|\s)40\s*w/.test(key)) return -2;
+  if(/(^|\s)48\s*w/.test(key)) return -1;
   if(/6\s*a\s*24/.test(key)) return 0;
   if(/6\s*a\s*36/.test(key) || (key.includes("36") && key.includes("cct"))) return 1;
   if(key === "cob" || /(^|\s)cob(\s|$)/.test(key)) return 2;
   if(key.includes("movil")) return 3;
-  if(key.includes("emergencia")) return 5;
   if(key.includes("driver")) return 4;
   if(key.includes("accesor")) return 80;
   return 50;
