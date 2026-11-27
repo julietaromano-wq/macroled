@@ -2022,10 +2022,26 @@ function buildNuevoBadge(doc){
   return `<span class="badge" aria-label="Producto nuevo">NUEVO</span>`;
 }
 
+// Tag "Discontinuo" (mismo lugar que Nuevo) cuando el campo discontinuo es Sí/true.
+// Si un producto es nuevo y discontinuo a la vez, gana Discontinuo.
+function isProductDiscontinuo(doc){
+  if(!doc) return false;
+  const raw = doc.discontinuo;
+  if(raw === true || raw === 1) return true;
+  const v = String(raw == null ? "" : raw).trim().toLowerCase()
+    .normalize("NFD").replace(/[̀-ͯ]/g, "");
+  return v === "si" || v === "true" || v === "1" || v === "yes" || v === "discontinuo";
+}
+
+function buildDiscontinuoBadge(doc){
+  if(!isProductDiscontinuo(doc)) return "";
+  return `<span class="badge badge-discontinuo" aria-label="Producto discontinuo">DISCONTINUO</span>`;
+}
+
 // Tag "SMART" arriba a la derecha cuando el campo smart es Sí/Si
 function buildSmartBadge(doc){
   if(!isProductSmart(doc)) return "";
-  return `<span class="smart-badge">${ICON_WIFI}SMART</span>`;
+  return `<span class="smart-badge" aria-label="Producto Smart">${ICON_WIFI}<span class="smart-text">SMART</span></span>`;
 }
 
 // Lista blanca de colores de luz. Cualquier otro valor del facet se excluye.
@@ -2403,15 +2419,21 @@ function cardTemplate(doc){
   const tempHtml = buildLuzMediaDots(doc);
   const metaInner = tempHtml;
 
+  // Un solo chip: Nuevo/Discontinuo a la izquierda y Smart a la derecha.
+  // Dos chips juntos (ej. Discontinuo + Smart): ambos a la izquierda, en fila con 8px de gap,
+  // primero Smart y después Nuevo/Discontinuo.
+  const stateBadge = buildDiscontinuoBadge(doc) || buildNuevoBadge(doc);
+  const smartBadge = buildSmartBadge(doc);
+  const badgesHtml = (stateBadge && smartBadge)
+    ? `<div class="media-badges-row">${smartBadge}${stateBadge}</div>`
+    : `${stateBadge}<div class="media-badges-left">${smartBadge}</div>`;
+
   const cardTag = productHref ? "a" : "div";
   return `
     <${cardTag} class="card"${productHref ? ` href="${escAttr(productHref)}"` : ""} data-sku="${escAttr(sku)}"${productHref ? ` data-href="${escAttr(productHref)}"` : ""}>
       <div class="media">
         <div class="media-frame${firstImg ? " is-loading" : ""}">
-          ${buildNuevoBadge(doc)}
-          <div class="media-badges-left">
-            ${buildSmartBadge(doc)}
-          </div>
+          ${badgesHtml}
           ${firstImg ? `<img src="${escAttr(optimizedImgs[0] || firstImg)}" alt="${escAttr(title)}" data-idx="0" data-imgs='${JSON.stringify(optimizedImgs)}' data-origs='${JSON.stringify(imgs)}' loading="lazy" decoding="async">` : `<span style="color:#c3c9d1;font-size:12px">Sin imagen</span>`}
           ${optimizedImgs.length > 1 ? `<div class="nav-arrow prev">${ICON_CHEVRON_LEFT}</div><div class="nav-arrow next">${ICON_CHEVRON_RIGHT}</div>` : ""}
           ${buildDimBadge(doc)}

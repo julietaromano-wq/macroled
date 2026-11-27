@@ -357,10 +357,10 @@
     text-transform:uppercase;
     letter-spacing:.04em;
     line-height:1;
-    background:#ecd87f;
+    background:#ddca97;
     color:#16294f !important;
-    padding:3px 6px 2px;
-    border-radius:4px;
+    padding:4px 8px;
+    border-radius:999px;
   }
 
   .facet-switch-group{padding:12px 0;}
@@ -978,7 +978,7 @@
     border-radius:999px;padding:.45rem .7rem;font-size:.60rem;font-weight:500;
     letter-spacing:.03em;line-height:1;
     display:flex;align-items:center;gap:5px;
-    box-shadow:0 3px 10px rgba(0,144,199,.35);white-space:nowrap;
+    box-shadow:none;white-space:nowrap;
   }
   .smart-badge svg{flex:none;}
   .count-badge{
@@ -1002,7 +1002,7 @@
     display:flex;align-items:center;gap:5px;min-width:0;
   }
   .temp-dots-label{
-    font-size:12px;font-weight:600;color:var(--colortext);line-height:1;
+    font-size:11px;font-weight:600;color:var(--colortext);line-height:1;
     white-space:nowrap;
   }
   .temp-dots .luz-dot{width:10px;height:10px;flex:none;}
@@ -1623,7 +1623,7 @@
     .smart-badge{padding:.35rem .5rem;font-size:.60rem;}
     .temp-dots{bottom:5px;right:5px;top:auto;padding:3px 5px;max-width:calc(100% - 10px);}
     .temp-dots .luz-dot{width:7px;height:7px;}
-    .temp-dots-label{font-size:12px;}
+    .temp-dots-label{font-size:11px;}
     .grid.list .card-meta{display:none;}
     .specs{gap:.35rem 16px;margin:0 0 4px;}
     .spec .spec-label,.spec b{font-size:12px !important;}
@@ -2735,6 +2735,17 @@ body.assistant-open > #aiLaunch.ai-launch{
 #macroled-productos .card-overlays .temp-dots{
   pointer-events:auto !important;
   display:inline-flex !important;
+}
+/* Discontinuo: gris #d5d5d5 (fuera de paleta, autorizado), texto grey-700, sin sombra.
+   Sin max-width/ellipsis: el chip se ajusta al texto y respeta su padding en todos los breakpoints. */
+#macroled-productos .badge.badge-discontinuo{
+  background:#d5d5d5 !important;
+  color:#2c2b2b !important; /* grey-700 */
+  box-shadow:none !important;
+  max-width:none !important;
+  overflow:visible !important;
+  text-overflow:clip !important;
+  box-sizing:border-box !important;
 }
 #macroled-productos .badge{
   position:absolute !important;
@@ -4790,4 +4801,59 @@ body.assistant-open #macroled-productos .ai-launch{
   color:inherit;
   padding:0 1px;
   border-radius:2px;
+}
+
+/* Mobile: el chip Smart queda solo con el icono (círculo). Va al final para ganar
+   a las reglas de .grid.list .smart-badge de más arriba. */
+@media (max-width:640px){
+  #macroled-productos .smart-badge .smart-text{display:none !important;}
+  #macroled-productos .smart-badge,
+  #macroled-productos .grid.list .smart-badge{
+    width:var(--chip-h) !important;height:var(--chip-h) !important;
+    padding:0 !important;gap:0 !important;
+    justify-content:center !important;align-items:center !important;
+  }
+  #macroled-productos .smart-badge svg{width:11px !important;height:11px !important;}
+}
+
+/* Alto único para todos los chips (Nuevo, Discontinuo, Smart): mismo alto que el chip de
+   texto según breakpoint = 2 x padding vertical (.45 / .4 / .35rem) + .6rem de font-size. */
+#macroled-productos{--chip-h:1.5rem;}
+@media (max-width:900px){#macroled-productos{--chip-h:1.4rem;}}
+@media (max-width:560px){#macroled-productos{--chip-h:1.3rem;}}
+#macroled-productos .card .badge,
+#macroled-productos .card .smart-badge{
+  box-sizing:border-box !important;
+  height:var(--chip-h) !important;
+  padding-top:0 !important;
+  padding-bottom:0 !important;
+  align-items:center !important;
+}
+
+/* Dos chips juntos (ej. Discontinuo + Smart): ambos a la izquierda, en fila, 8px de gap. */
+#macroled-productos .media-badges-row{
+  position:absolute !important;
+  top:.6rem !important;
+  left:.6rem !important;
+  z-index:3 !important;
+  display:flex !important;
+  flex-direction:row !important;
+  align-items:center !important;
+  gap:8px !important;
+  max-width:calc(100% - 1.2rem) !important;
+  pointer-events:none !important;
+}
+#macroled-productos .media-badges-row .badge,
+#macroled-productos .media-badges-row .smart-badge{
+  position:static !important;
+  top:auto !important;
+  left:auto !important;
+  right:auto !important;
+  max-width:none !important;
+  flex:none !important;
+}
+
+/* Mobile: el gap entre chips baja a 4px. */
+@media (max-width:640px){
+  #macroled-productos .media-badges-row{gap:4px !important;}
 }
