@@ -3773,6 +3773,17 @@ function renderMobileFilters(facetCounts){
     row.addEventListener("click", () => openDetailScreen(row.dataset.field));
   });
   wireSmartSwitch(listEl.querySelector(".smart-switch-input"), true);
+  syncMobileClearVisibility();
+}
+
+/* "Borrar filtros" del drawer mobile: solo se muestra cuando hay algo
+   elegido (filtros, rango de potencia o Smart). */
+function syncMobileClearVisibility(){
+  if(!filtersClear) return;
+  const hasPending = Object.values(state.pending).some(values => values && values.size)
+    || isPotenciaRangeActive(state.pendingPotenciaMin, state.pendingPotenciaMax)
+    || !!state.pendingSmartOnly;
+  filtersClear.hidden = !hasPending;
 }
 
 function fmnCheckboxRowHtml(field, c){
@@ -3814,6 +3825,7 @@ function fmnWireCheckboxRows(bodyEl, field){
 // (sin tocar la grilla real) para que el botón siempre refleje cuántos
 // productos van a aparecer si se confirma la selección actual.
 async function updatePendingResultsCount(){
+  syncMobileClearVisibility();
   const filterParts = [BASE_FILTER];
   for(const field of FACET_FIELDS){
     const vals = field === "color"
@@ -3867,8 +3879,8 @@ function openDetailScreen(field){
     titleEl.textContent = "Tipo de vista";
     bodyEl.classList.remove("fmn-color-swatches");
     const options = [
-      { value: "grid", label: "Grilla", icon: "▦" },
-      { value: "list", label: "Lista", icon: "☰" }
+      { value: "grid", label: "Grilla", icon: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="6" cy="6" r="1.7"/><circle cx="12" cy="6" r="1.7"/><circle cx="18" cy="6" r="1.7"/><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/><circle cx="6" cy="18" r="1.7"/><circle cx="12" cy="18" r="1.7"/><circle cx="18" cy="18" r="1.7"/></svg>` },
+      { value: "list", label: "Lista", icon: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg>` }
     ];
     bodyEl.innerHTML = options.map(o => `
       <div class="fmn-option-row${state.view === o.value ? " active" : ""}" data-value="${o.value}">

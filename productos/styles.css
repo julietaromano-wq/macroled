@@ -4857,3 +4857,10 @@ body.assistant-open #macroled-productos .ai-launch{
 @media (max-width:640px){
   #macroled-productos .media-badges-row{gap:4px !important;}
 }
+
+/* Toggle grilla/lista: iconos SVG (antes eran glifos de texto). */
+#macroled-productos .view-toggle button{display:inline-flex;align-items:center;justify-content:center;}
+#macroled-productos .view-toggle button svg{width:18px;height:18px;display:block;}
+
+/* Drawer mobile: "Borrar filtros" oculto hasta que haya filtros elegidos. */
+#macroled-productos .filters-mobile-footer .filters-clear[hidden]{display:none !important;}

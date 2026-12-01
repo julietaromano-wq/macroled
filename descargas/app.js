@@ -1224,8 +1224,8 @@ function openDetailScreen(field){
   if(field === "view"){
     titleEl.textContent = "Tipo de vista";
     const options = [
-      { value: "grid", label: "Grilla", icon: "▦" },
-      { value: "list", label: "Lista", icon: "☰" }
+      { value: "grid", label: "Grilla", icon: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="6" cy="6" r="1.7"/><circle cx="12" cy="6" r="1.7"/><circle cx="18" cy="6" r="1.7"/><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/><circle cx="6" cy="18" r="1.7"/><circle cx="12" cy="18" r="1.7"/><circle cx="18" cy="18" r="1.7"/></svg>` },
+      { value: "list", label: "Lista", icon: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg>` }
     ];
     bodyEl.innerHTML = options.map(o => `
       <div class="fmn-option-row${state.view === o.value ? " active" : ""}" data-value="${o.value}">

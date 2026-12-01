@@ -2236,3 +2236,24 @@ button.ai-launch,
 .cb-wrap.is-radio .box{border-radius:50% !important;}
 .cb-wrap.is-radio input:checked + .box{background:#fff !important;border-color:var(--navy) !important;}
 .cb-wrap.is-radio input:checked + .box::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--navy);}
+
+/* Toggle grilla/lista: mismo aspecto que el de Productos (borde, radio 10,
+   activo azul #0090c7 con icono blanco) e iconos SVG. */
+.view-toggle{
+  border:1px solid var(--line) !important;
+  border-radius:10px !important;
+  background:transparent !important;
+}
+.view-toggle button{
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  min-width:36px !important;
+  padding:8px 10px !important;
+  color:var(--ink-soft) !important;
+}
+.view-toggle button svg{width:18px;height:18px;display:block;}
+.view-toggle button.active{
+  background:#0090c7 !important;
+  color:#fff !important;
+}
