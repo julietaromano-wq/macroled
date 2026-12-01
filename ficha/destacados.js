@@ -504,8 +504,12 @@
      2) dentro del modelo, de menor a mayor potencia,
      3) a igual potencia: cálido → neutro → frío → otros.
      Si cambia la regla, actualizarla también en n8n/calcular-orden.js y en
-     ficha/destacados.js. Acepta hits de Typesense ({document}) o documentos. */
-  function sortByCatalogOrder(items){
+     ficha/destacados.js. Acepta hits de Typesense ({document}) o documentos.
+     Con { keepGroupOrder: true } los modelos mantienen el orden en que vienen
+     (por relevancia) y la regla de potencia/temperatura solo ordena dentro de
+     cada modelo. Se usa en "También te puede interesar". */
+  function sortByCatalogOrder(items, options){
+    const keepGroupOrder=!!(options&&options.keepGroupOrder);
     const list=Array.isArray(items)?items:[];
     const docOf=item=>(item&&item.document)||item||{};
     const num=value=>{const n=parseFloat(String(value??"").replace(",","."));return Number.isFinite(n)?n:null};
@@ -531,7 +535,7 @@
       return 3;
     };
     const place={};
-    list.forEach(item=>{const d=docOf(item),k=modelOf(d),o=num(d.orden);place[k]=Math.min(place[k]??Infinity,o??1e9)});
+    list.forEach((item,index)=>{const d=docOf(item),k=modelOf(d),o=keepGroupOrder?index:num(d.orden);place[k]=Math.min(place[k]??Infinity,o??1e9)});
     return [...list].sort((a,b)=>{
       const x=docOf(a),y=docOf(b);
       return place[modelOf(x)]-place[modelOf(y)]
@@ -819,7 +823,8 @@
       }
 
       const docs = sortByCatalogOrder(
-        Array.from(picked.values()).slice(0, RELATED_COUNT)
+        Array.from(picked.values()).slice(0, RELATED_COUNT),
+        { keepGroupOrder: true }
       );
 
       if (!docs.length) {
