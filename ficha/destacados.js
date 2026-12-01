@@ -499,6 +499,49 @@
     });
   }
 
+  /* Criterio de orden del catálogo (mismo que n8n/calcular-orden.js):
+     1) cada modelo conserva su lugar (menor `orden` entre sus productos),
+     2) dentro del modelo, de menor a mayor potencia,
+     3) a igual potencia: cálido → neutro → frío → otros.
+     Si cambia la regla, actualizarla también en n8n/calcular-orden.js y en
+     ficha/destacados.js. Acepta hits de Typesense ({document}) o documentos. */
+  function sortByCatalogOrder(items){
+    const list=Array.isArray(items)?items:[];
+    const docOf=item=>(item&&item.document)||item||{};
+    const num=value=>{const n=parseFloat(String(value??"").replace(",","."));return Number.isFinite(n)?n:null};
+    const nameOf=d=>String(d.nombre||d.nombre_typesense||"");
+    const modelOf=d=>{
+      const base=nameOf(d)
+        .replace(/\b\d+([.,]\d+)?\s*(a|-)\s*\d+([.,]\d+)?\s*w\b/gi,"")
+        .replace(/\b\d+([.,]\d+)?\s*w\b/gi,"")
+        .replace(/\s+/g," ").trim();
+      return [d.macrofamilia,d.familia,d.subfamilia,base].map(x=>String(x||"").toLowerCase().trim()).join("|");
+    };
+    const powerOf=d=>{
+      const p=num(d.potencia_w);
+      if(p!==null) return p;
+      const m=nameOf(d).match(/(\d+(?:[.,]\d+)?)\s*w\b/i);
+      return m?num(m[1]):null;
+    };
+    const tempRank=d=>{
+      const s=String(d.temperatura_filtro||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+      if(/calid|warm|\bww\b/.test(s)) return 0;
+      if(/neutr|\bnw\b/.test(s)) return 1;
+      if(/\bfri|cold|\bcw\b/.test(s)) return 2;
+      return 3;
+    };
+    const place={};
+    list.forEach(item=>{const d=docOf(item),k=modelOf(d),o=num(d.orden);place[k]=Math.min(place[k]??Infinity,o??1e9)});
+    return [...list].sort((a,b)=>{
+      const x=docOf(a),y=docOf(b);
+      return place[modelOf(x)]-place[modelOf(y)]
+        ||(powerOf(x)??Infinity)-(powerOf(y)??Infinity)
+        ||tempRank(x)-tempRank(y)
+        ||(num(x.orden)??1e9)-(num(y.orden)??1e9)
+        ||String(x.sku||"").localeCompare(String(y.sku||""));
+    });
+  }
+
   async function searchProducts(filterBy, perPage, query = "*") {
     const params = new URLSearchParams({
       q: query || "*",
@@ -775,7 +818,9 @@
         if (picked.size >= RELATED_COUNT) break;
       }
 
-      const docs = Array.from(picked.values()).slice(0, RELATED_COUNT);
+      const docs = sortByCatalogOrder(
+        Array.from(picked.values()).slice(0, RELATED_COUNT)
+      );
 
       if (!docs.length) {
         console.warn("[relacionados] Typesense no trajo productos relacionados.");

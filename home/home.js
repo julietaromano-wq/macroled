@@ -320,6 +320,48 @@
     if(selected.length<count)selected.push(...shuffled(hits.filter(hit=>!selectedSet.has(hit))).slice(0,count-selected.length));
     return selected;
   }
+  /* Criterio de orden del catálogo (mismo que n8n/calcular-orden.js):
+     1) cada modelo conserva su lugar (menor `orden` entre sus productos),
+     2) dentro del modelo, de menor a mayor potencia,
+     3) a igual potencia: cálido → neutro → frío → otros.
+     Si cambia la regla, actualizarla también en n8n/calcular-orden.js y en
+     ficha/destacados.js. Acepta hits de Typesense ({document}) o documentos. */
+  function sortByCatalogOrder(items){
+    const list=Array.isArray(items)?items:[];
+    const docOf=item=>(item&&item.document)||item||{};
+    const num=value=>{const n=parseFloat(String(value??"").replace(",","."));return Number.isFinite(n)?n:null};
+    const nameOf=d=>String(d.nombre||d.nombre_typesense||"");
+    const modelOf=d=>{
+      const base=nameOf(d)
+        .replace(/\b\d+([.,]\d+)?\s*(a|-)\s*\d+([.,]\d+)?\s*w\b/gi,"")
+        .replace(/\b\d+([.,]\d+)?\s*w\b/gi,"")
+        .replace(/\s+/g," ").trim();
+      return [d.macrofamilia,d.familia,d.subfamilia,base].map(x=>String(x||"").toLowerCase().trim()).join("|");
+    };
+    const powerOf=d=>{
+      const p=num(d.potencia_w);
+      if(p!==null) return p;
+      const m=nameOf(d).match(/(\d+(?:[.,]\d+)?)\s*w\b/i);
+      return m?num(m[1]):null;
+    };
+    const tempRank=d=>{
+      const s=String(d.temperatura_filtro||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+      if(/calid|warm|\bww\b/.test(s)) return 0;
+      if(/neutr|\bnw\b/.test(s)) return 1;
+      if(/\bfri|cold|\bcw\b/.test(s)) return 2;
+      return 3;
+    };
+    const place={};
+    list.forEach(item=>{const d=docOf(item),k=modelOf(d),o=num(d.orden);place[k]=Math.min(place[k]??Infinity,o??1e9)});
+    return [...list].sort((a,b)=>{
+      const x=docOf(a),y=docOf(b);
+      return place[modelOf(x)]-place[modelOf(y)]
+        ||(powerOf(x)??Infinity)-(powerOf(y)??Infinity)
+        ||tempRank(x)-tempRank(y)
+        ||(num(x.orden)??1e9)-(num(y.orden)??1e9)
+        ||String(x.sku||"").localeCompare(String(y.sku||""));
+    });
+  }
   const buildFilter=(field,value,filters)=>{
     if(Array.isArray(filters)&&filters.length) return filters.map(filter=>`${filter.field}:=\`${filterValue(filter.value)}\``).join(" && ");
     return `${field}:=\`${filterValue(value)}\``;
@@ -360,10 +402,10 @@
     try{filters=JSON.parse(grid.dataset.productsFilters||"[]")}catch(_){filters=[]}
     grid.setAttribute("aria-busy","true");
     const label=filters.length?filters.map(filter=>filter.value).join(" / "):value;
-    try{const data=await fetchProducts(field,value,fetchCount,filters);if(!data.hits?.length){grid.innerHTML=`<div class="ml-product-state">No hay productos para “${escapeHTML(label)}”.</div>`;return}const hits=pickRandomByField(data.hits,randomizeBy,count);grid.innerHTML=hits.map(hit=>cardTemplate(hit.document)).join("");wireCarousels(grid);const block=grid.closest(".ml-products-block");if(block)window.MacroledFeatured?.setupTrackControls(block,grid,{mobileOnly:true})}catch(error){console.error(`Macroled Home · Error consultando Typesense (${buildFilter(field,value,filters)})`,error);grid.innerHTML=`<div class="ml-product-state">No se pudieron cargar los productos. Verificá la configuración de Typesense y que “${escapeHTML(label)}” exista.</div>`}finally{grid.setAttribute("aria-busy","false")}
+    try{const data=await fetchProducts(field,value,fetchCount,filters);if(!data.hits?.length){grid.innerHTML=`<div class="ml-product-state">No hay productos para “${escapeHTML(label)}”.</div>`;return}const hits=sortByCatalogOrder(pickRandomByField(data.hits,randomizeBy,count));grid.innerHTML=hits.map(hit=>cardTemplate(hit.document)).join("");wireCarousels(grid);const block=grid.closest(".ml-products-block");if(block)window.MacroledFeatured?.setupTrackControls(block,grid,{mobileOnly:true})}catch(error){console.error(`Macroled Home · Error consultando Typesense (${buildFilter(field,value,filters)})`,error);grid.innerHTML=`<div class="ml-product-state">No se pudieron cargar los productos. Verificá la configuración de Typesense y que “${escapeHTML(label)}” exista.</div>`}finally{grid.setAttribute("aria-busy","false")}
   }
   function init(root=document){root.querySelectorAll(".ml-product-grid:not([data-products-ready])").forEach(grid=>{grid.dataset.productsReady="true";renderGrid(grid)})}
-  window.MacroledProducts={init,parseImages,mergeVariantValue,buildSpecs,cardTemplate,loadingSkeletons,wireCarousels,pickRandomByField};
+  window.MacroledProducts={init,parseImages,mergeVariantValue,buildSpecs,cardTemplate,loadingSkeletons,wireCarousels,pickRandomByField,sortByCatalogOrder};
 })(window);
 
 /* ===== featured ===== */
@@ -404,11 +446,7 @@
   function orderFeatured(hits) {
     return FEATURED_GROUPS.flatMap(group => {
       const groupHits = hits.filter(hit => featuredGroup(hit.document) === group);
-      return window.MacroledProducts.pickRandomByField(
-        groupHits,
-        "nombre_typesense",
-        groupHits.length
-      );
+      return window.MacroledProducts.sortByCatalogOrder(groupHits);
     });
   }
 
