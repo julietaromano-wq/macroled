@@ -543,6 +543,22 @@
         { key: "Max. n° de lum. freno de circuito B16 A", tip: "Máximo de luminarias por breaker tipo B 16 A." },
         { key: "Max. n° de lum. freno de circuito C10 A", tip: "Máximo de luminarias por breaker tipo C 10 A." },
         { key: "Max. n° de lum. freno de circuito C16 A", tip: "Máximo de luminarias por breaker tipo C 16 A." },
+        { key: "Cant. Máx. de Equipo por Circuito B16 a", tip: "Cantidad máxima de equipos que se pueden conectar en un mismo circuito protegido con una térmica curva B de 16 A." },
+        { key: "Cant. Máx. de Equipo por Circuito C10 a", tip: "Cantidad máxima de equipos que se pueden conectar en un mismo circuito protegido con una térmica curva C de 10 A." },
+        { key: "Cant. Máx. de Equipo por Circuito C16 a", tip: "Cantidad máxima de equipos que se pueden conectar en un mismo circuito protegido con una térmica curva C de 16 A." },
+        { key: "Ciclos On/Off", tip: "Cantidad de encendidos y apagados que el producto soporta sin dañarse." },
+        { key: "Corriente de Entrada", tip: "Corriente que consume el producto desde la red, en amperios (A)." },
+        { key: "Corriente de Salida", tip: "Corriente que el driver entrega al módulo LED, en amperios (A)." },
+        { key: "Tensión Salida", tip: "Voltaje que el driver entrega al módulo LED, en voltios (V)." },
+        { key: "Factor Potencia", tip: "Qué tan eficiente es el uso de la energía. Más cerca de 1 es mejor." },
+        { key: "Flicker", tip: "Parpadeo de la luz. \"Flicker-free\" indica que no hay parpadeo perceptible." },
+        { key: "Tiempo de Arranque", tip: "Tiempo que tarda el producto en encender después de recibir energía." },
+        { key: "Tiempo de Irrupción de TH50", tip: "Duración del pico de corriente al encender, medida hasta que baja al 50 % de su valor máximo." },
+        { key: "Polaridad", tip: "Indica si el producto tiene polaridad: hay que conectarlo respetando positivo y negativo." },
+        { key: "Panel Solar", tip: "Datos del panel solar o de la alimentación del producto, cuando aplica." },
+        { key: "Potencia Máxima de Interconexiado", tip: "Potencia total máxima que se puede conectar al interconectar varios equipos." },
+        { key: "Dimmer", tip: "Características eléctricas del dimmer: tensión, frecuencia, corriente y potencia máximas." },
+        { key: "Fuente de Alimentación", tip: "Tipo de alimentación del producto o de su control (pila, batería, fuente)." },
         { key: "Tipo de carga", tip: "Método de carga de la batería (USB-C, magnética, etc.)." },
         { key: "Tiempo de carga", tip: "Tiempo aproximado para cargar la batería al completo." },
         { key: "Autonomía", tip: "Tiempo de uso con batería, según intensidad." },
@@ -573,6 +589,13 @@
         { key: "Desviación estándar", tip: "Consistencia de color entre unidades (relacionado con SDCM)." },
         { key: "Grupo de seguridad fotobiológica acc. EN62778", tip: "Clasificación de riesgo fotobiológico según normativa EN62778." },
         { key: "EN62778", tip: "Cumplimiento de seguridad fotobiológica según norma EN62778." },
+        { key: "Duv Desviacion Cromaticidad", tip: "Desviación del color de la luz respecto de la línea del cuerpo negro. Cuanto más cerca de 0, más pura y natural se ve la luz blanca." },
+        { key: "Grupo de Seguridad Fotobiologica acc. EN62778", tip: "Clasificación de riesgo fotobiológico según la norma EN62778. RG0 significa sin riesgo." },
+        { key: "Cantidad de Luces", tip: "Cantidad de LEDs o puntos de luz del producto." },
+        { key: "Eficiencia Energética", tip: "Indica si el producto cuenta con clasificación de eficiencia energética." },
+        { key: "UV", tip: "Indica si el producto emite o resiste la radiación ultravioleta (UV)." },
+        { key: "R9", tip: "Índice de reproducción del color rojo (R9). Cuanto más alto, más fieles se ven los rojos." },
+        { key: "Marca LED", tip: "Fabricante de los LEDs utilizados en el producto." },
       ],
     },
     {
@@ -592,6 +615,22 @@
         { key: "Color de carcasa", tip: "Color exterior de la carcasa." },
         { key: "Panel táctil", tip: "Indica si el producto incluye panel táctil de control." },
         { key: "Largo del cable", tip: "Longitud del cable incluido." },
+        { key: "Largo del Cable", tip: "Longitud del cable incluido." },
+        { key: "Tamaño del Calado", tip: "Diámetro del orificio que hay que hacer en el cielorraso para instalar el producto." },
+        { key: "Disipador", tip: "Material del disipador de calor que enfría el producto." },
+        { key: "Ancho", tip: "Medida del ancho del producto." },
+        { key: "Largo", tip: "Medida del largo del producto." },
+        { key: "Alto", tip: "Medida de la altura del producto." },
+        { key: "Acabado", tip: "Terminación de la superficie del producto (textura o tratamiento)." },
+        { key: "Movilidad", tip: "Si el producto es rígido o flexible (por ejemplo, tiras o perfiles que se pueden curvar)." },
+        { key: "Material Tapa", tip: "Material de la tapa o cubierta del producto." },
+        { key: "Pintura", tip: "Tipo de pintura o recubrimiento aplicado y su terminación." },
+        { key: "Material Encastre", tip: "Material de la pieza de encastre o fijación del producto." },
+        { key: "Corte Embutido", tip: "Medida del orificio que hay que hacer en el cielorraso o la pared para embutir el producto." },
+        { key: "Distancia Corte", tip: "Distancia entre puntos de corte de la tira." },
+        { key: "Conector NEMA", tip: "Tipo de conector NEMA (norma estadounidense) para fotocélula o control." },
+        { key: "Marca del Conductor", tip: "Fabricante del driver (conductor) que alimenta el producto." },
+        { key: "Válvula Antihumedad", tip: "Válvula que evita la condensación de humedad dentro de la luminaria." },
         { key: "Dimensiones del cable", tip: "Sección o medidas del cable incluido." },
         { key: "Tipo de cable", tip: "Tipo o especificación del cable incluido." },
         { key: "Largo del rollo", tip: "Longitud total del rollo de tira." },
@@ -625,6 +664,29 @@
         { key: "Funciones", tip: "Funciones inteligentes o de control disponibles." },
         { key: "APP", tip: "Aplicación móvil asociada al producto." },
         { key: "Conductores", tip: "Cantidad o tipo de conductores del cable." },
+        { key: "Aplicación", tip: "Uso o instalación para el que está pensado el producto." },
+        { key: "Combinacion", tip: "Indica si el producto se puede combinar con otros y de qué manera (por ejemplo, mediante la app Macroled)." },
+        { key: "Tomas", tip: "Cantidad de tomacorrientes del producto." },
+        { key: "Puntos", tip: "Cantidad de puntos o teclas de control del producto." },
+        { key: "Indicador Luminoso", tip: "Señalización LED de estado en el equipo." },
+        { key: "Tecnologia", tip: "Tecnología del producto (por ejemplo, Smart)." },
+        { key: "USB", tip: "Puerto USB disponible o accesorio USB compatible." },
+        { key: "Sensor / Switch", tip: "Indica si incluye sensor o interruptor para el encendido automático o manual." },
+        { key: "Pulsador", tip: "Indica si incluye pulsador y cómo se acciona (por ejemplo, mediante la app)." },
+        { key: "Control Remoto", tip: "Indica si el producto incluye control remoto." },
+        { key: "Control remoto", tip: "Indica si el producto incluye control remoto." },
+        { key: "Requerimientos", tip: "Condiciones eléctricas o de instalación necesarias para que funcione." },
+        { key: "HDMI", tip: "Cantidad de puertos HDMI." },
+        { key: "RJ45", tip: "Cantidad de puertos de red RJ45 (Ethernet)." },
+        { key: "Ventilador", tip: "Características eléctricas del ventilador compatible: tensión, frecuencia, corriente y potencia máximas." },
+        { key: "Tipo de Sensor", tip: "Tecnología del sensor (radar, infrarrojo, etc.)." },
+        { key: "Detección Luz Ambiente", tip: "Nivel de luz ambiente (en lux) a partir del cual el sensor activa el producto." },
+        { key: "Dimensiones Control Remoto", tip: "Medidas del control remoto." },
+        { key: "Altura de Montaje", tip: "Altura recomendada de instalación del producto." },
+        { key: "Rango de Distancia de Activación", tip: "Distancia máxima a la que el sensor detecta movimiento." },
+        { key: "Rango de Ángulo de Activación", tip: "Ángulo de cobertura en el que el sensor detecta movimiento." },
+        { key: "Tiempo Encendido Desde La Última Detección", tip: "Tiempo que permanece encendida la luz después de la última detección de movimiento." },
+        { key: "Persiana", tip: "Cantidad de comandos de persiana disponibles." },
       ],
     },
     {
@@ -1229,6 +1291,23 @@
       const bucket = byTitle.get(title);
       if (bucket.rows.some((item) => item.key === key)) return;
       bucket.rows.push({ key: key, tip: specTipFor(key) });
+    });
+
+    /* Orden alfabético dentro de cada grupo. Excepción: "Cant. Máx. de Equipo
+       por Circuito B16/C10/C16" van al final del rango de la C (después de
+       Corriente…), no al principio. */
+    const specSortKey = (key) => {
+      const folded = String(key)
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .toLowerCase()
+        .trim();
+      return /^cant\.?\s*max/.test(folded) ? "czzzz " + folded : folded;
+    };
+    byTitle.forEach((bucket) => {
+      bucket.rows.sort((a, b) =>
+        specSortKey(a.key).localeCompare(specSortKey(b.key), "es", { numeric: true })
+      );
     });
 
     const ordered = [];

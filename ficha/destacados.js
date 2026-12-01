@@ -583,6 +583,32 @@
     });
   }
 
+  /* Botón del encabezado: "Ver más {Familia}" y lleva a esa familia en el
+     catálogo (misma familia que prioriza el carrusel). Sin familia usa la
+     macrofamilia; sin ninguna deja "Ver catálogo" → /productos. */
+  function updateRelatedMoreLink(targets, familia, macrofamilia) {
+    const label = familia || macrofamilia;
+    if (!label) return;
+    const params = new URLSearchParams();
+    if (macrofamilia) params.set("macrofamilia", macrofamilia);
+    if (familia) params.set("familia", familia);
+    const href = "/productos?" + params.toString();
+    targets.forEach(({ section }) => {
+      const link = section && section.querySelector(".link-more");
+      if (!link) return;
+      link.setAttribute("href", href);
+      const arrow = link.querySelector("span");
+      link.textContent = "Ver más " + label + " ";
+      if (arrow) link.appendChild(arrow);
+      else {
+        const span = document.createElement("span");
+        span.setAttribute("aria-hidden", "true");
+        span.textContent = "→";
+        link.appendChild(span);
+      }
+    });
+  }
+
   function hideSection(section) {
     if (!section) return;
     section.hidden = true;
@@ -770,6 +796,7 @@
       const html = docs.map((doc) => cardTemplate(doc)).join("");
       const cardCount = paintCards(liveTargets, html);
       paintedOk = cardCount > 0;
+      updateRelatedMoreLink(liveTargets, familia, macrofamilia);
     } catch (error) {
       if (token !== loadToken) return;
       console.error("[relacionados] Error cargando productos relacionados:", error);

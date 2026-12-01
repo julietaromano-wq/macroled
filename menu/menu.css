@@ -435,8 +435,10 @@ html.mm-scroll-lock body {
     display: inline-block;
     background: #ddca97;
     color: #16294f;
-    font-size: 10px;
-    font-weight: 600;
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
     padding: 4px 8px; line-height: 1;
     border-radius: 999px;
     margin-left: 6px;
@@ -1111,7 +1113,7 @@ a.mm-group-label:hover {
 #mm-mobile .search-overlay-body .ts-arrow { flex-shrink: 0; color: #8a94a0; display: flex; }
 #mm-mobile .search-overlay-body .ts-nuevo {
   display: inline-block; background: #ddca97; color: #16294f;
-  font-size: 10px; font-weight: 600; padding: 4px 8px; line-height: 1; border-radius: 999px; margin-left: 6px;
+  font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 4px 8px; line-height: 1; border-radius: 999px; margin-left: 6px;
 }
 #mm-mobile .search-overlay-body .ts-row-more,
 #mm-mobile .search-overlay-body .ts-row-footer {
