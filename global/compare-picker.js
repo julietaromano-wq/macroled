@@ -91,7 +91,14 @@ function catalogUrl(reference) {
   return "/productos" + (params.size ? "?" + params.toString() : "");
 }
 
-async function search(query, { fields = "nombre_typesense,nombre,sku,macrofamilia,familia,multiimage,imagen" } = {}){
+/* id del documento de Typesense, solo si difiere del SKU (configuraciones que comparten SKU, p. ej. 500W / 750W).
+   En productos comunes id === sku y devuelve "". La clave de selección de un producto es docId || sku. */
+function docIdOf(doc) {
+  const id = String(doc?.id || "").trim();
+  return id && id.toUpperCase() !== String(doc?.sku || "").trim().toUpperCase() ? id : "";
+}
+
+async function search(query, { fields = "id,nombre_typesense,nombre,sku,macrofamilia,familia,multiimage,imagen" } = {}){
   const reference = await getReference();
   const params = new URLSearchParams({
     q: query && query.trim() ? query.trim() : "*",
@@ -197,14 +204,15 @@ function warmSelection() {
       if (!docs.length) { list.innerHTML = '<div class="modal-empty">No encontramos productos con ese criterio.</div>'; return; }
       list.innerHTML = docs.map((doc, index) => {
         const sku = doc.sku || doc.id || "";
+        const key = docIdOf(doc) || sku;
         const img = parseImages(doc)[0];
         const name = doc.nombre_typesense || doc.nombre || "Producto sin nombre";
-        return `<div class="modal-item"><div class="mi-thumb">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ""}</div><div class="mi-info"><div class="mi-name">${esc(name)}</div><div class="mi-sku">${esc(sku)}</div></div>${current.isSelected(sku) ? '<span class="added">Ya agregado</span>' : `<button type="button" class="add-btn" data-index="${index}" ${current.atLimit() || !sku ? "disabled" : ""}>+ Agregar</button>`}</div>`;
+        return `<div class="modal-item"><div class="mi-thumb">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ""}</div><div class="mi-info"><div class="mi-name">${esc(name)}</div><div class="mi-sku">${esc(sku)}</div></div>${current.isSelected(key) ?'<span class="added">Ya agregado</span>' : `<button type="button" class="add-btn" data-index="${index}" ${current.atLimit() || !sku ? "disabled" : ""}>+ Agregar</button>`}</div>`;
       }).join("");
       list.querySelectorAll("img").forEach(img => img.addEventListener("error", () => img.remove()));
       list.querySelectorAll("[data-index]").forEach(button => button.addEventListener("click", async () => {
         const doc = docs[Number(button.dataset.index)];
-        if (busy || current.atLimit() || current.isSelected(doc.sku || doc.id)) return;
+        if (busy || current.atLimit() || current.isSelected(docIdOf(doc) || doc.sku || doc.id)) return;
         busy = true;
         button.disabled = true;
         button.textContent = "Agregando…";
@@ -254,11 +262,12 @@ function warmSelection() {
   function openSelection(onChange) {
     open({
       search,
-      isSelected: sku => window.MacroledCompare.isInCompare(sku),
+      /* key = id del documento (productos comunes: el SKU) */
+      isSelected: key => window.MacroledCompare.isInCompare(key),
       atLimit: () => window.MacroledCompare.getCompareList().length >= window.MacroledCompare.MAX,
       add: doc => {
         rememberProducts([doc]);
-        window.MacroledCompare.addToCompare({sku:doc.sku || doc.id, nombre:doc.nombre_typesense || doc.nombre || "", img:parseImages(doc)[0] || ""});
+        window.MacroledCompare.addToCompare({sku:doc.sku || doc.id, docId:docIdOf(doc), nombre:doc.nombre_typesense || doc.nombre || "", img:parseImages(doc)[0] || ""});
         onChange?.();
       }
     });

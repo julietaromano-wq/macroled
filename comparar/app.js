@@ -427,10 +427,114 @@ function applyFocusAngle(product){
   return product;
 }
 
+/* Productos configurables con módulos (Olimpus G2).
+   El brazo no tiene ángulo propio: se elige en pantalla (igual que en Focus) entre los
+   módulos compatibles (`productos_compatibles`) y, al cambiarlo, las filas que dependen
+   del módulo se reemplazan con los valores ORIGINALES de ese módulo (sin calcular nada
+   por cantidad de módulos ni por potencia del brazo). El resto de las filas del brazo
+   queda como está.
+   Para sumar otro producto de este tipo: agregar su SKU a MODULE_ANGLE_SKUS. */
+const MODULE_ANGLE_SKUS = new Set([
+  "OLIMPUSG2-BR-250W",
+  "OLIMPUSG2-BR-500W-750W",
+  "OLIMPUSG2-BR-1000W-1250W"
+]);
+// `campo` de las filas del módulo que cambian con el ángulo (ángulo, flujo, eficiencia, tipo de LED)
+const MODULE_ANGLE_CAMPOS = ["angulo_de_apertura", "flujo_luminoso", "lumenes_w", "tipo_de_led"];
+
+function isModuleAngleDoc(doc){
+  return !!doc && MODULE_ANGLE_SKUS.has(String(doc.sku || "").trim().toUpperCase());
+}
+
+// id del documento en Typesense, solo si difiere del SKU (igual criterio que comparar.js)
+function docIdOf(doc){
+  const id = String((doc && doc.id) || "").trim();
+  return id && id.toUpperCase() !== String((doc && doc.sku) || "").trim().toUpperCase() ? id : "";
+}
+
+// Clave que identifica a UN documento (id; en productos comunes id === sku)
+function docKey(doc){
+  return String((doc && (doc.id || doc.sku)) || "").trim().toUpperCase();
+}
+
+// Id de entrada del comparador: mismo criterio que MacroledCompare.entryIdFor
+function localEntryId(sku, docId, angle){
+  const base = String(sku || "").trim();
+  const a = String(angle || "").trim();
+  if(docId) return a ? String(docId).toUpperCase() + "|" + a : String(docId);
+  return a ? base.toUpperCase() + "|" + a : base;
+}
+
+const moduleCache = new Map();
+// Módulos (reflectores) compatibles con un brazo configurable: [{ angle, doc }] en el orden de productos_compatibles
+async function loadModuleOptions(doc){
+  if(!isModuleAngleDoc(doc)) return [];
+  const key = skuKey(doc.sku);
+  if(!moduleCache.has(key)){
+    moduleCache.set(key, (async () => {
+      const skus = parseSkuList(doc.productos_compatibles);
+      if(!skus.length) return [];
+      const docs = await fetchDocsBySkus(skus);
+      return skus.map(s => docs.find(d => skuKey(d.sku) === skuKey(s)))
+        .filter(d => d && anguloFromDoc(d))
+        .map(d => ({ angle: anguloFromDoc(d), doc: d }));
+    })().catch(err => {
+      console.warn("No se pudieron cargar los módulos compatibles:", err);
+      moduleCache.delete(key);
+      return [];
+    }));
+  }
+  return moduleCache.get(key);
+}
+
+function moduleForAngle(modules, angle){
+  const list = modules || [];
+  return list.find(m => m.angle === angle) || list[0] || null;
+}
+
+// Pisa las filas que dependen del módulo con las del módulo elegido
+function applyModuleAngle(product){
+  if(!product || !product.modules || !product.modules.length) return product;
+  const mod = moduleForAngle(product.modules, product.focusAngulo);
+  if(!mod) return product;
+  product.focusAngulo = mod.angle;
+  product.specs = product.specs || {};
+  product.specRows = product.specRows || [];
+  readEspecificaciones(mod.doc).forEach(row => {
+    const key = String((row && row.campo) || "").trim();
+    const valor = row && row.valor != null ? String(row.valor).trim() : "";
+    if(!MODULE_ANGLE_CAMPOS.includes(key) || !hasSpecValue(valor)) return;
+    const isAngle = key === "angulo_de_apertura";
+    product.specs[key] = isAngle ? mod.angle : valor;
+    const label = isAngle ? "Ángulo de apertura" : String(row.nombre || key).trim();
+    const group = String(row.grupo || "").trim() || "Lumínicas";
+    const existing = product.specRows.find(r => r.key === key);
+    if(existing){ existing.label = label; existing.group = group; }
+    else product.specRows.push({ key, label, group });
+  });
+  return product;
+}
+
+// Aplica el ángulo elegido: Focus pisa solo la fila de ángulo; los configurables con módulos, las 4 filas del módulo
+function applyAngleSelection(product){
+  if(product && product.modules && product.modules.length) return applyModuleAngle(product);
+  return applyFocusAngle(product);
+}
+
 function focusAnglePickerHtml(p){
-  if(!p || !isFocusRackSku(p.sku)) return "";
-  const current = normalizeFocusAngle(p.focusAngulo);
-  const opts = FOCUS_ANGLES.map(angle =>
+  if(!p) return "";
+  let current = "";
+  let angles = [];
+  if(p.modules && p.modules.length){
+    angles = p.modules.map(m => m.angle);
+    current = (moduleForAngle(p.modules, p.focusAngulo) || {}).angle || "";
+  }else if(isFocusRackSku(p.sku)){
+    angles = FOCUS_ANGLES;
+    current = normalizeFocusAngle(p.focusAngulo);
+  }else{
+    return "";
+  }
+  const opts = angles.map(angle =>
     `<option value="${escAttr(angle)}"${angle === current ? " selected" : ""}>${escAttr(angle)}</option>`
   ).join("");
   return `<label class="pvariant pvariant-focus">
@@ -580,6 +684,8 @@ function buildVariantOptions(docs){
   const axes = detectVariantAxes(list);
   return list.map(d => ({
     sku: d.sku,
+    // clave del documento: distingue configuraciones que comparten SKU (500W / 750W)
+    key: docKey(d),
     label: variantFriendlyLabel(d, axes, list) || d.sku,
     doc: d,
     axes
@@ -596,14 +702,17 @@ function mapDocToCompared(doc, extras){
   }
   const variants = extras.variants || [];
   const axes = extras.axes || (variants[0] && variants[0].axes) || detectVariantAxes(variants.map(v => v.doc));
-  const entryId = extras.entryId || (extras.focusAngulo
-    ? String(extras.principalSku || doc.sku).trim().toUpperCase() + "|" + String(extras.focusAngulo).trim()
-    : (extras.principalSku || doc.sku));
-  return applyFocusAngle({
+  const docId = docIdOf(doc);
+  const modules = extras.modules || [];
+  // Configurable con módulos: la entrada se identifica por documento (+ ángulo). Resto: igual que siempre.
+  const idSku = isModuleAngleDoc(doc) ? doc.sku : (extras.principalSku || doc.sku);
+  const entryId = extras.entryId || localEntryId(idSku, docId, extras.focusAngulo);
+  return applyAngleSelection({
     id: entryId,
     entryId,
     principalSku: extras.principalSku || doc.sku,
     sku: doc.sku,
+    docId,
     family: doc.familia || doc.macrofamilia || "",
     macrofamilia: doc.macrofamilia || "",
     name: doc.nombre || doc.nombre_typesense || extras.nombre || "Producto sin nombre",
@@ -613,8 +722,14 @@ function mapDocToCompared(doc, extras){
     specRows: specRowsFromDoc(doc),
     variants,
     axes,
+    modules,
     focusAngulo: extras.focusAngulo || ""
   });
+}
+
+// clave del documento activo de un producto de la lista (docId si lo tiene; si no, el SKU)
+function productDocKey(p){
+  return String((p && (p.docId || p.sku)) || "").trim().toUpperCase();
 }
 
 // variante amigable del producto para el mini-header (ej. "Blanco cálido
@@ -623,10 +738,12 @@ function mapDocToCompared(doc, extras){
 // SKU ya se muestra en su propia línea, así que acá directamente no se
 // agrega nada si no hay variante que valga la pena mostrar.
 function miniVariantLabel(p){
-  const angle = p && isFocusRackSku(p.sku) ? normalizeFocusAngle(p.focusAngulo) : "";
+  const angle = p && p.modules && p.modules.length
+    ? String(p.focusAngulo || "")
+    : (p && isFocusRackSku(p.sku) ? normalizeFocusAngle(p.focusAngulo) : "");
   let base = "";
   if(p && p.variants && p.variants.length >= 2){
-    const current = p.variants.find(v => v.sku === p.sku);
+    const current = p.variants.find(v => v.key === productDocKey(p));
     const doc = current ? current.doc : null;
     if(doc) base = variantFriendlyLabel(doc, p.axes, p.variants.map(v => v.doc)) || "";
   }
@@ -636,20 +753,27 @@ function miniVariantLabel(p){
 
 function currentVariantSummary(p){
   if(!p || !p.variants || p.variants.length < 2) return p ? `SKU: ${p.sku}` : "";
-  const current = p.variants.find(v => v.sku === p.sku);
+  const current = p.variants.find(v => v.key === productDocKey(p));
   const doc = current ? current.doc : null;
   if(!doc) return `SKU: ${p.sku}`;
   return variantFriendlyLabel(doc, p.axes, p.variants.map(v => v.doc)) || `SKU: ${p.sku}`;
 }
 
-function applyVariantToProduct(product, sku){
-  const opt = (product.variants || []).find(v => v.sku === sku);
+// `key` = clave del documento elegido (docKey). Compatibilidad: si no coincide, se busca por SKU.
+function applyVariantToProduct(product, key){
+  const k = String(key || "").trim().toUpperCase();
+  const opt = (product.variants || []).find(v => v.key === k)
+    || (product.variants || []).find(v => skuKey(v.sku) === k);
   if(!opt) return product;
+  // Configurable con módulos: la entrada se identifica por documento, así que cambia de id con la potencia.
+  // Resto de los productos: se conserva el id de entrada.
+  const byDoc = isModuleAngleDoc(opt.doc);
   return mapDocToCompared(opt.doc, {
     principalSku: product.principalSku,
-    entryId: product.entryId,
+    entryId: byDoc ? undefined : product.entryId,
     variants: product.variants,
     axes: product.axes,
+    modules: product.modules,
     nombre: product.name,
     img: product.img,
     focusAngulo: product.focusAngulo
@@ -675,7 +799,8 @@ function variantPickerHtml(p){
   const title = pickerTitle();
   const opts = ordered.map(doc => {
     const label = variantFriendlyLabel(doc, axes, docs);
-    return `<option value="${escAttr(doc.sku)}"${doc.sku === p.sku ? " selected" : ""}>${escAttr(label)}</option>`;
+    // el valor es la clave del documento (no el SKU): 500W y 750W comparten SKU
+    return `<option value="${escAttr(docKey(doc))}"${docKey(doc) === productDocKey(p) ? " selected" : ""}>${escAttr(label)}</option>`;
   }).join("");
   return `<label class="pvariant">
     <span class="pvariant-label">${escAttr(title)}</span>
@@ -691,6 +816,36 @@ async function fetchDocsBySkus(skus){
     q: "*",
     query_by: "sku",
     filter_by: `sku:=[${escaped}]`,
+    // un SKU puede tener varios documentos (configuraciones por potencia): se piden de sobra
+    per_page: String(Math.min(Math.max(unique.length * 4, 1), 250))
+  });
+  const res = await fetch(`${TS_HOST}/collections/${COLLECTION}/documents/search?${params.toString()}`, {
+    headers: { "X-TYPESENSE-API-KEY": TS_API_KEY }
+  });
+  if(!res.ok) throw new Error(`Typesense ${res.status}`);
+  const data = await res.json();
+  // Se devuelven TODOS los documentos de cada SKU (sin repetir por id), en el orden de los SKU pedidos
+  // y, dentro de un SKU, por `orden` (500W antes que 750W).
+  const byDoc = new Map();
+  (data.hits || []).forEach(h => {
+    const d = h.document;
+    if(d && d.sku && !byDoc.has(docKey(d))) byDoc.set(docKey(d), d);
+  });
+  const rank = new Map(unique.map((s, i) => [s.toUpperCase(), i]));
+  return [...byDoc.values()]
+    .filter(d => rank.has(skuKey(d.sku)))
+    .sort((a, b) => rank.get(skuKey(a.sku)) - rank.get(skuKey(b.sku)) || (a.orden || 0) - (b.orden || 0));
+}
+
+// Documentos por id de Typesense (para entradas guardadas con docId)
+async function fetchDocsByIds(ids){
+  const unique = [...new Set((ids || []).map(s => String(s).trim()).filter(Boolean))];
+  if(!unique.length) return [];
+  const escaped = unique.map(s => `\`${s.replace(/`/g, "")}\``).join(",");
+  const params = new URLSearchParams({
+    q: "*",
+    query_by: "sku",
+    filter_by: `id:=[${escaped}]`,
     per_page: String(Math.min(Math.max(unique.length, 1), 250))
   });
   const res = await fetch(`${TS_HOST}/collections/${COLLECTION}/documents/search?${params.toString()}`, {
@@ -698,12 +853,7 @@ async function fetchDocsBySkus(skus){
   });
   if(!res.ok) throw new Error(`Typesense ${res.status}`);
   const data = await res.json();
-  const bySku = {};
-  (data.hits || []).forEach(h => {
-    const sku = h.document && h.document.sku;
-    if(sku) bySku[String(sku).toUpperCase()] = h.document;
-  });
-  return unique.map(s => bySku[s.toUpperCase()]).filter(Boolean);
+  return (data.hits || []).map(h => h.document).filter(Boolean);
 }
 
 function skuKey(value){
@@ -726,24 +876,28 @@ async function hydrateComparedProduct(doc, variantSku, extras){
   let sibs = doc ? [doc] : [];
   try{
     const fetched = await fetchDocsBySkus([...skuSet]);
-    const bySku = {};
-    fetched.forEach(d => { bySku[skuKey(d.sku)] = d; });
-    if(doc && doc.sku && !bySku[skuKey(doc.sku)]) bySku[skuKey(doc.sku)] = doc;
-    sibs = Object.values(bySku);
+    // por documento (id), no por SKU: dos configuraciones pueden compartir SKU
+    const byDoc = new Map();
+    fetched.forEach(d => { byDoc.set(docKey(d), d); });
+    if(doc && doc.sku && !byDoc.has(docKey(doc))) byDoc.set(docKey(doc), doc);
+    sibs = [...byDoc.values()];
   }catch(err){
     console.warn("No se pudo cargar el producto completo:", err);
   }
   const variants = sibs.length > 1 ? buildVariantOptions(sibs) : [];
-  const active = (variantSku && sibs.find(d => skuKey(d.sku) === skuKey(variantSku)))
+  const active = (doc && sibs.find(d => docKey(d) === docKey(doc)))
+    || (variantSku && sibs.find(d => skuKey(d.sku) === skuKey(variantSku)))
     || (doc && sibs.find(d => skuKey(d.sku) === skuKey(doc.sku)))
     || sibs[0]
     || doc;
+  const modules = await loadModuleOptions(active);
   return mapDocToCompared(active, {
     principalSku: extras.principalSku || (doc && doc.sku) || (active && active.sku),
     entryId: extras.entryId,
     nombre: extras.nombre,
     img: extras.img,
     variants,
+    modules,
     focusAngulo: extras.focusAngulo
   });
 }
@@ -862,7 +1016,7 @@ async function searchTypesenseModal(query){
     filter_by: BASE_FILTER,
     per_page: "20",
     page: "1",
-    include_fields: "sku,nombre,nombre_typesense,descripcion,macrofamilia,familia,multiimage,imagen,link_ficha_web,variantes_sku,es_principal,especificaciones"
+    include_fields: "id,sku,nombre,nombre_typesense,descripcion,macrofamilia,familia,multiimage,imagen,link_ficha_web,variantes_sku,productos_compatibles,es_principal,especificaciones"
   });
   const scores = [];
   const macro = reference && reference.macrofamilia ? `macrofamilia:=${tsFilterValue(reference.macrofamilia)}` : "";
@@ -1108,9 +1262,33 @@ function render(){
   grid.querySelectorAll(".pvariant select:not([data-focus-angle])").forEach(sel => {
     sel.addEventListener("change", () => {
       const entryId = sel.dataset.entry || sel.dataset.principal;
-      const sku = sel.value;
+      const key = sel.value;
+      const current = comparedProducts.find(p => (p.entryId || p.principalSku) === entryId);
+      const opt = current && (current.variants || []).find(v => v.key === String(key).toUpperCase());
+      if(!opt){ render(); return; }
+      const sku = opt.sku;
+      if(isModuleAngleDoc(opt.doc)){
+        // Configurable con módulos: cambia de documento (potencia) y de id de entrada, conservando el ángulo.
+        // Si esa configuración (con ese ángulo) ya está en la comparación, no se cambia.
+        const nextId = localEntryId(opt.doc.sku, docIdOf(opt.doc), current.focusAngulo);
+        if(comparedProducts.some(other => other !== current && (other.entryId || other.id) === nextId)){
+          render();
+          return;
+        }
+        comparedProducts = comparedProducts.map(p =>
+          (p.entryId || p.principalSku) === entryId ? applyVariantToProduct(p, key) : p
+        );
+        const updated = comparedProducts.find(p => p.entryId === nextId);
+        if(window.MacroledCompare.setCompareDoc){
+          window.MacroledCompare.setCompareDoc(entryId, {
+            sku, docId: opt.doc.id, nombre: updated && updated.name, img: updated && updated.img
+          });
+        }
+        render();
+        return;
+      }
       comparedProducts = comparedProducts.map(p =>
-        (p.entryId || p.principalSku) === entryId ? applyVariantToProduct(p, sku) : p
+        (p.entryId || p.principalSku) === entryId ? applyVariantToProduct(p, key) : p
       );
       const updated = comparedProducts.find(p => (p.entryId || p.principalSku) === entryId);
       if(window.MacroledCompare.setCompareVariant){
@@ -1122,17 +1300,21 @@ function render(){
   grid.querySelectorAll("[data-focus-angle]").forEach(sel => {
     sel.addEventListener("change", () => {
       const entryId = sel.dataset.entry || sel.dataset.principal;
-      const angle = normalizeFocusAngle(sel.value);
+      let angle = sel.value;
       comparedProducts = comparedProducts.map(p => {
         if((p.entryId || p.principalSku) !== entryId) return p;
+        // Focus: ángulos fijos. Configurable con módulos: ángulos de sus módulos compatibles.
+        angle = p.modules && p.modules.length
+          ? (moduleForAngle(p.modules, sel.value) || {}).angle
+          : normalizeFocusAngle(sel.value);
         p.focusAngulo = angle;
-        const nextId = String(p.sku || "").trim().toUpperCase() + "|" + angle;
+        const nextId = localEntryId(p.sku, p.docId, angle);
         const taken = comparedProducts.some(other => other !== p && (other.entryId || other.id) === nextId);
         if(!taken){
           p.entryId = nextId;
           p.id = nextId;
         }
-        return applyFocusAngle(p);
+        return applyAngleSelection(p);
       });
       if(window.MacroledCompare.setFocusAngulo){
         window.MacroledCompare.setFocusAngulo(entryId, angle);
@@ -1175,25 +1357,44 @@ function render(){
 function openModal(){
   window.MacroledComparePicker.open({
     search: searchTypesenseModal,
-    isSelected: sku => {
-      const matches = comparedProducts.filter(p => skuKey(p.principalSku) === skuKey(sku) || skuKey(p.sku) === skuKey(sku));
-      if(!isFocusRackSku(sku)) return matches.length > 0;
-      const used = new Set(matches.map(p => normalizeFocusAngle(p.focusAngulo)));
-      return used.size >= FOCUS_ANGLES.length;
+    // `key` = id del documento (en productos comunes es el SKU)
+    isSelected: key => {
+      const k = skuKey(key);
+      const matches = comparedProducts.filter(p => productDocKey(p) === k || (!p.docId && (skuKey(p.principalSku) === k || skuKey(p.sku) === k)));
+      if(isFocusRackSku(key)){
+        const used = new Set(matches.map(p => normalizeFocusAngle(p.focusAngulo)));
+        return used.size >= FOCUS_ANGLES.length;
+      }
+      // Configurable con módulos: queda "seleccionado" cuando ya están todos sus ángulos
+      const sameDoc = comparedProducts.filter(p => productDocKey(p) === k);
+      const first = sameDoc[0];
+      if(first && first.modules && first.modules.length) return sameDoc.length >= first.modules.length;
+      return matches.length > 0;
     },
     atLimit: () => comparedProducts.length >= COMPARE_MAX,
     add: async doc => {
       const sku = doc.sku || doc.id || "";
-      const used = new Set(comparedProducts
-        .filter(p => skuKey(p.principalSku) === skuKey(sku) || skuKey(p.sku) === skuKey(sku))
-        .map(p => normalizeFocusAngle(p.focusAngulo)));
-      const focusAngulo = isFocusRackSku(sku) ? (FOCUS_ANGLES.find(angle => !used.has(angle)) || "") : "";
-      if(isFocusRackSku(sku) && used.size && !focusAngulo) return;
-      const entryId = focusAngulo ? String(sku).trim().toUpperCase() + "|" + focusAngulo : sku;
+      const docId = docIdOf(doc);
+      const key = docId || sku;
+      const sameProduct = comparedProducts.filter(p => productDocKey(p) === skuKey(key) || (!p.docId && (skuKey(p.principalSku) === skuKey(sku) || skuKey(p.sku) === skuKey(sku))));
+      const modules = await loadModuleOptions(doc);
+      let focusAngulo = "";
+      if(modules.length){
+        // configurable con módulos: primer ángulo que todavía no esté en la comparación
+        const usedAngles = new Set(sameProduct.map(p => p.focusAngulo));
+        const free = modules.find(m => !usedAngles.has(m.angle));
+        if(!free) return;
+        focusAngulo = free.angle;
+      }else if(isFocusRackSku(sku)){
+        const used = new Set(sameProduct.map(p => normalizeFocusAngle(p.focusAngulo)));
+        focusAngulo = FOCUS_ANGLES.find(angle => !used.has(angle)) || "";
+        if(used.size && !focusAngulo) return;
+      }
+      const entryId = localEntryId(sku, docId, focusAngulo);
       const hydrated = await hydrateComparedProduct(doc, sku, { principalSku: sku, entryId, focusAngulo });
       if (comparedProducts.length >= COMPARE_MAX || comparedProducts.some(p => (p.entryId || p.id) === entryId)) return;
       comparedProducts.push(hydrated);
-      window.MacroledCompare.addToCompare({ sku, nombre: hydrated.name || "", img: hydrated.img || parseImages(doc)[0] || "", focusAngulo, entryId });
+      window.MacroledCompare.addToCompare({ sku, docId, nombre: hydrated.name || "", img: hydrated.img || parseImages(doc)[0] || "", focusAngulo, entryId });
       render();
     }
   });
@@ -1584,40 +1785,70 @@ async function resolveProductsFromStorage(){
   }
 
   try{
-    const principalDocs = await fetchDocsBySkus(stored.map(p => p.sku));
-    const bySku = {};
-    principalDocs.forEach(d => { bySku[skuKey(d.sku)] = d; });
+    // Documentos: por SKU (entradas de siempre) y por id (entradas guardadas con docId, que
+    // comparten SKU con otras configuraciones). Se indexan por documento, no por SKU.
+    const byDoc = new Map();
+    const bySkuList = {};   // SKU -> documentos de ese SKU
+    const addDocs = docs => docs.forEach(d => {
+      byDoc.set(docKey(d), d);
+      const k = skuKey(d.sku);
+      (bySkuList[k] = bySkuList[k] || []);
+      if(!bySkuList[k].some(x => docKey(x) === docKey(d))) bySkuList[k].push(d);
+    });
+    addDocs(await fetchDocsBySkus(stored.map(p => p.sku)));
+    const missingIds = stored.map(p => p.docId).filter(id => id && !byDoc.has(String(id).toUpperCase()));
+    if(missingIds.length) addDocs(await fetchDocsByIds(missingIds));
 
     const siblingSkus = [];
     stored.forEach(p => {
-      const doc = bySku[skuKey(p.sku)];
+      const doc = byDoc.get(String(p.docId || p.sku).toUpperCase()) || (bySkuList[skuKey(p.sku)] || [])[0];
       if(doc) parseSkuList(doc.variantes_sku).forEach(s => siblingSkus.push(s));
       if(p.variantSku) siblingSkus.push(p.variantSku);
     });
-    if(siblingSkus.length){
-      (await fetchDocsBySkus(siblingSkus)).forEach(d => { bySku[skuKey(d.sku)] = d; });
-    }
+    if(siblingSkus.length) addDocs(await fetchDocsBySkus(siblingSkus));
 
-    comparedProducts = stored.map(p => {
-      const principal = bySku[skuKey(p.sku)];
-      const storedEntry = p.entryId || (p.focusAngulo ? String(p.sku).trim().toUpperCase() + "|" + p.focusAngulo : p.sku);
+    const resolved = await Promise.all(stored.map(async p => {
+      const storedEntry = p.entryId || localEntryId(p.sku, p.docId, p.focusAngulo);
+      // documento principal: el docId guardado, o el que tenga id = sku (producto común), o el primero de ese SKU
+      const principal = byDoc.get(String(p.docId || p.sku).toUpperCase()) || (bySkuList[skuKey(p.sku)] || [])[0];
       if(!principal){
         return { id: storedEntry, entryId: storedEntry, principalSku: p.sku, sku: p.sku, family: "", name: p.nombre || p.sku, img: p.img || "", ficha: "#", specs: {}, specRows: [], variants: [], focusAngulo: p.focusAngulo || "" };
       }
       const skuSet = new Set(parseSkuList(principal.variantes_sku));
       skuSet.add(principal.sku);
-      const sibs = [...skuSet].map(s => bySku[skuKey(s)]).filter(Boolean);
-      if(!sibs.some(d => skuKey(d.sku) === skuKey(principal.sku))) sibs.unshift(principal);
+      const byId = new Map();
+      [...skuSet].forEach(s => (bySkuList[skuKey(s)] || []).forEach(d => byId.set(docKey(d), d)));
+      if(!byId.has(docKey(principal))) byId.set(docKey(principal), principal);
+      const sibs = [...byId.values()];
       const variants = sibs.length > 1 ? buildVariantOptions(sibs) : [];
-      const activeSku = (p.variantSku && bySku[skuKey(p.variantSku)]) ? p.variantSku : principal.sku;
-      return mapDocToCompared(bySku[skuKey(activeSku)] || principal, {
+      // documento activo: el del docId guardado; si no, la variante elegida (variantSku); si no, el principal
+      const variantDoc = !p.docId && p.variantSku ? (bySkuList[skuKey(p.variantSku)] || [])[0] : null;
+      const active = variantDoc || principal;
+      const modules = await loadModuleOptions(active);
+      return mapDocToCompared(active, {
         principalSku: p.sku,
         entryId: storedEntry,
         nombre: p.nombre,
         img: p.img,
         variants,
+        modules,
         focusAngulo: p.focusAngulo
       });
+    }));
+    comparedProducts = resolved;
+
+    // Configurable con módulos guardado sin ángulo (p. ej. agregado desde el listado): se fija el
+    // ángulo por defecto y se guarda, para que la entrada quede identificada por documento + ángulo.
+    comparedProducts.forEach(p => {
+      if(p.modules && p.modules.length && p.focusAngulo && !String(p.entryId).includes("|")){
+        const nextId = localEntryId(p.sku, p.docId, p.focusAngulo);
+        if(!comparedProducts.some(other => other !== p && other.entryId === nextId)){
+          const prevId = p.entryId;
+          p.entryId = nextId;
+          p.id = nextId;
+          if(window.MacroledCompare.setFocusAngulo) window.MacroledCompare.setFocusAngulo(prevId, p.focusAngulo);
+        }
+      }
     });
   }catch(err){
     console.error("No se pudieron resolver los productos guardados contra Typesense:", err);

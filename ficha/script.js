@@ -1232,8 +1232,117 @@
     return FOCUS_ANGLE_DEFAULT;
   }
 
+  /* Productos configurables con módulos (Olimpus G2).
+     El brazo no tiene ángulo propio: se elige en pantalla (igual que en Focus) entre los
+     módulos compatibles (productos_compatibles). Al cambiarlo se reemplazan SOLO las filas que
+     dependen del módulo (ángulo, flujo luminoso, eficiencia y tipo de LED) con los valores
+     ORIGINALES de ese módulo: no se calcula nada por cantidad de módulos ni por la potencia
+     del brazo. El resto de las filas es del brazo.
+     Para sumar otro producto de este tipo: agregar su SKU a MODULE_ANGLE_SKUS. */
+  const MODULE_ANGLE_SKUS = new Set([
+    "OLIMPUSG2-BR-250W",
+    "OLIMPUSG2-BR-500W-750W",
+    "OLIMPUSG2-BR-1000W-1250W",
+  ]);
+  /* `campo` (Typesense) de las filas del módulo que cambian con el ángulo */
+  const MODULE_ANGLE_CAMPOS = ["angulo_de_apertura", "flujo_luminoso", "lumenes_w", "tipo_de_led"];
+  const MODULE_ANGLE_KEY = "Ángulo de apertura";
+  const moduleOptionsBySku = Object.create(null); /* SKU -> [{ angle, values: { clave de spec: valor } }] */
+  /* Ángulo elegido: uno solo para toda la línea. Los módulos son los mismos en todos los brazos, así que
+     al pasar de una potencia o de un SKU a otro el ángulo se conserva (en memoria y en sessionStorage). */
+  let moduleAngleChosen = "";
+
+  function isModuleAngleSku(sku) {
+    return MODULE_ANGLE_SKUS.has(focusSkuKey(sku));
+  }
+
+  function moduleOptionsFor(sku) {
+    return moduleOptionsBySku[focusSkuKey(sku)] || [];
+  }
+
+  function moduleAngleFor(sku) {
+    const key = focusSkuKey(sku);
+    const options = moduleOptionsFor(sku);
+    if (!options.length) return "";
+    const valid = (angle) => options.some((option) => option.angle === angle);
+    if (valid(moduleAngleChosen)) return moduleAngleChosen;
+    try {
+      const stored = sessionStorage.getItem("ml_module_angle");
+      if (valid(stored)) {
+        moduleAngleChosen = stored;
+        return stored;
+      }
+    } catch (_) {}
+    try {
+      const list = window.MacroledCompare && window.MacroledCompare.getCompareList();
+      const saved = (list || []).filter((item) => focusSkuKey(item.sku) === key && valid(item.focusAngulo));
+      if (saved.length === 1) {
+        moduleAngleChosen = saved[0].focusAngulo;
+        return moduleAngleChosen;
+      }
+    } catch (_) {}
+    return options[0].angle;
+  }
+
+  /* Valores del módulo elegido (clave de spec -> valor) que pisan al brazo */
+  function moduleValuesFor(sku) {
+    const angle = moduleAngleFor(sku);
+    const option = moduleOptionsFor(sku).find((item) => item.angle === angle);
+    return option ? Object.assign({}, option.values, { [MODULE_ANGLE_KEY]: angle }) : null;
+  }
+
+  function applyModuleValues(specs, sku) {
+    const values = moduleValuesFor(sku);
+    if (values) Object.assign(specs, values);
+    return specs;
+  }
+
+  /* Documentos de los módulos compatibles -> opciones de ángulo (en el orden de productos_compatibles) */
+  function buildModuleOptions(moduleDocs, order) {
+    const options = [];
+    order.forEach((sku) => {
+      const doc = moduleDocs.find((item) => focusSkuKey(item.sku) === focusSkuKey(sku));
+      if (!doc) return;
+      const rows = Array.isArray(doc.especificaciones) ? doc.especificaciones : [];
+      const values = {};
+      let angle = "";
+      rows.forEach((row) => {
+        const campo = String((row && row.campo) || "").trim();
+        const valor = row && row.valor != null ? String(row.valor).trim() : "";
+        if (!MODULE_ANGLE_CAMPOS.includes(campo) || !hasSpecValue(valor)) return;
+        if (campo === "angulo_de_apertura") {
+          const n = parseInt(valor.replace(",", "."), 10);
+          angle = Number.isFinite(n) && /^\d+\s*°?$/.test(valor) ? n + "°" : valor;
+          return;
+        }
+        values[normalizeSpecKey(String(row.nombre || campo).trim())] = valor;
+      });
+      if (angle) options.push({ angle: angle, values: values });
+    });
+    return options;
+  }
+
+  function withModuleRows(groups, map, sku) {
+    applyModuleValues(map, sku);
+    const keys = Object.keys(moduleValuesFor(sku) || {});
+    if (!keys.length) return groups;
+    const copy = groups.map((group) => ({ ...group, rows: group.rows.slice() }));
+    let luminic = copy.find((group) => /lum[ií]nic/i.test(group.title));
+    if (!luminic) {
+      luminic = { title: "Características lumínicas", icon: ICON_SUN, rows: [] };
+      const electricIdx = copy.findIndex((group) => /el[eé]ctric/i.test(group.title));
+      copy.splice(electricIdx >= 0 ? electricIdx + 1 : 0, 0, luminic);
+    }
+    keys.forEach((key) => {
+      if (copy.some((group) => group.rows.some((row) => normalizeSpecKey(row.key) === key))) return;
+      luminic.rows.push({ key: key, tip: specTipFor(key) });
+    });
+    return copy;
+  }
+
   function withFocusAngleRow(groups, map) {
     const sku = String((map && map.SKU) || "").trim();
+    if (isModuleAngleSku(sku)) return withModuleRows(groups, map, sku);
     if (!isFocusRackSku(sku)) return groups;
     const angle = focusAngleFor(sku);
     map["Ángulo de apertura"] = angle;
@@ -2846,11 +2955,43 @@
    * alcanza con marcarlas con data-variant-item. El campo de texto
    * data-variantes-sku queda solo como fallback para el mock local.
    */
+  /* Clave de un documento: su id de Typesense (data-doc-id) o, si no lo tiene, el SKU. Dos
+     configuraciones del mismo producto comercial (p. ej. 500W y 750W) comparten SKU pero no id. */
+  function itemKey(el) {
+    return ((el && (el.getAttribute("data-doc-id") || el.getAttribute("data-sku"))) || "").trim();
+  }
+
+  /* id del documento solo si difiere del SKU (productos comunes: id === sku -> "") */
+  function itemDocId(el) {
+    const id = ((el && el.getAttribute("data-doc-id")) || "").trim();
+    const sku = ((el && el.getAttribute("data-sku")) || "").trim();
+    return id && id.toUpperCase() !== sku.toUpperCase() ? id : "";
+  }
+
+  /* Configuración elegida por SKU (sessionStorage "ml_doc_<SKU>"). El listado la escribe al hacer clic
+     en una card y la ficha la lee al cargar; la URL no cambia. Si no hay nada guardado, se abre el
+     primer documento del SKU. */
+  function rememberDocChoice(sku, docId) {
+    const key = "ml_doc_" + focusSkuKey(sku);
+    try {
+      if (docId) sessionStorage.setItem(key, docId);
+      else sessionStorage.removeItem(key);
+    } catch (_) {}
+  }
+
+  function readStoredDocId(sku) {
+    try {
+      return (sessionStorage.getItem("ml_doc_" + focusSkuKey(sku)) || "").trim();
+    } catch (_) {
+      return "";
+    }
+  }
+
   function collectSiblings(current) {
     const currentSku = (current.getAttribute("data-sku") || "").trim();
     const bySku = new Map();
     const push = (el) => {
-      const sku = (el.getAttribute("data-sku") || "").trim();
+      const sku = itemKey(el);
       if (!sku || bySku.has(sku)) return;
       bySku.set(sku, el);
     };
@@ -3072,6 +3213,15 @@
         focusAngleFor(heroSku),
         "focus-angle-radio"
       );
+    } else if (isModuleAngleSku(heroSku) && moduleOptionsFor(heroSku).length) {
+      /* Configurable con módulos: los ángulos salen de los módulos compatibles */
+      html += renderChipGroup(
+        "Ángulo",
+        "focus-angulo",
+        moduleOptionsFor(heroSku).map((option) => ({ value: option.angle })),
+        moduleAngleFor(heroSku),
+        "focus-angle-radio"
+      );
     }
 
     variantsTarget.hidden = !html;
@@ -3261,6 +3411,7 @@
     });
 
     if (isFocusRackSku(sku)) specs["Ángulo de apertura"] = focusAngleFor(sku);
+    else if (isModuleAngleSku(sku)) applyModuleValues(specs, sku);
     lastSpecExtra = {
       SKU: sku,
       EAN13: ean13,
@@ -3363,17 +3514,25 @@
     if (variantsTarget) variantsTarget.innerHTML = buildChipsHtml();
     refreshOpenAccordions();
 
+    /* Configuración elegida (p. ej. 750W de un SKU que agrupa 500W y 750W): se recuerda para
+       reabrirla al venir del listado o al recargar, sin ponerla en la URL. */
+    const docId = itemDocId(el);
+    rememberDocChoice(sku, docId);
+
     if (!opts.skipHistory && link && link !== "#") {
       const path = link.startsWith("/") ? link : "/" + link;
       if (window.location.pathname !== path) {
         /* replaceState (no pushState): cambiar de variante no debe apilar
            entradas de historial — si no, "atrás" recorre cada variante
            visitada en vez de volver directo a /productos. */
-        window.history.replaceState({ sku }, "", path);
+        window.history.replaceState({ sku, docId }, "", path);
+      } else if (docId) {
+        /* misma URL (configuraciones del mismo SKU): solo se actualiza el estado, la URL no cambia */
+        window.history.replaceState({ sku, docId }, "");
       }
     }
 
-    window.dispatchEvent(new CustomEvent("ml-product-changed", { detail: { sku } }));
+    window.dispatchEvent(new CustomEvent("ml-product-changed", { detail: { sku, docId } }));
   }
 
   /**
@@ -3411,7 +3570,7 @@
     }
 
     siblings = collectSiblings(heroItem);
-    const signature = siblings.map((el) => (el.getAttribute("data-sku") || "").trim()).join("|");
+    const signature = siblings.map((el) => itemKey(el)).join("|");
     if (lastVariantSignature && signature === lastVariantSignature) return;
     lastVariantSignature = signature;
 
@@ -3471,11 +3630,15 @@
       window.addEventListener("popstate", () => {
         if (!siblings || siblings.length <= 1) return;
         const slug = (location.pathname || "").replace(/^\//, "");
+        const stateId = history.state && (history.state.docId || history.state.sku);
+        /* Con configuraciones que comparten URL, el estado del historial decide cuál mostrar */
+        const sameLink = siblings.filter((el) => {
+          const link = (el.getAttribute("data-link") || el.getAttribute("data-product-url") || "").replace(/^\//, "");
+          return link === slug;
+        });
         const match =
-          siblings.find((el) => {
-            const link = (el.getAttribute("data-link") || el.getAttribute("data-product-url") || "").replace(/^\//, "");
-            return link === slug;
-          }) ||
+          (stateId && sameLink.find((el) => itemKey(el) === stateId)) ||
+          sameLink[0] ||
           siblings.find((el) => (el.getAttribute("data-sku") || "") === (history.state && history.state.sku));
         if (match) applyProduct(match, { skipHistory: true });
       });
@@ -3495,7 +3658,38 @@
     applyProduct(heroItem, { skipHistory: true });
   }
 
+  /* Configurable con módulos: guarda el ángulo elegido y repinta las filas que dependen del módulo */
+  function commitModuleAngle(angle) {
+    if (!heroItem) return;
+    const sku = (heroItem.getAttribute("data-sku") || "").trim();
+    if (!isModuleAngleSku(sku) || !moduleOptionsFor(sku).some((option) => option.angle === angle)) return;
+    moduleAngleChosen = angle;
+    try {
+      sessionStorage.setItem("ml_module_angle", angle);
+    } catch (_) {}
+    const specs = applyModuleValues(parseSpecs(heroItem), sku);
+    updateSpecVals(specs, Object.assign({ SKU: sku }, lastSpecExtra));
+    const trustAngEl = document.querySelector("[data-trust-angulo]");
+    if (trustAngEl) {
+      trustAngEl.textContent = angle;
+      trustAngEl.hidden = !angle;
+    }
+    setTrustEligible("angulo", !!angle);
+    setTrustEligible("ahorro", hasLuminousSpecs(specs));
+    syncTrustPriority();
+    const ctx = window.__mlProductCtx;
+    if (ctx && ctx.specs) Object.assign(ctx.specs, specs);
+    if (variantsTarget) variantsTarget.innerHTML = buildChipsHtml();
+    window.dispatchEvent(
+      new CustomEvent("ml-focus-angle-changed", { detail: { sku: sku, docId: itemKey(heroItem), angulo: angle } })
+    );
+  }
+
   function commitFocusAngle(angle) {
+    if (heroItem && isModuleAngleSku(heroItem.getAttribute("data-sku"))) {
+      commitModuleAngle(angle);
+      return;
+    }
     if (!FOCUS_ANGLES.includes(angle) || !heroItem) return;
     const sku = (heroItem.getAttribute("data-sku") || "").trim();
     if (!isFocusRackSku(sku)) return;
@@ -3522,8 +3716,18 @@
 
   window.MacroledFocusAngle = {
     isFocusSku: isFocusRackSku,
+    /* Focus: ángulo elegido. Configurables con módulos (G2): ángulo del módulo elegido. */
     get: function (sku) {
+      if (isModuleAngleSku(sku)) return moduleAngleFor(sku);
       return isFocusRackSku(sku) ? focusAngleFor(sku) : "";
+    },
+    /* true si el ángulo de este SKU se elige en pantalla (Focus o configurable con módulos) */
+    hasAngle: function (sku) {
+      return isFocusRackSku(sku) || (isModuleAngleSku(sku) && moduleOptionsFor(sku).length > 0);
+    },
+    /* id del documento activo (distingue configuraciones que comparten SKU) */
+    docId: function () {
+      return heroItem ? itemDocId(heroItem) : "";
     },
   };
 
@@ -4279,6 +4483,7 @@
     const variantSkus = listField(doc.variantes_sku);
 
     setAttr(el, "data-sku", doc.sku);
+    setAttr(el, "data-doc-id", doc.id);
     setAttr(el, "data-name", doc.nombre || doc.nombre_typesense);
     setAttr(el, "data-image", images[0] || doc.imagen);
     setAttr(el, "data-multiimage", joinList(images));
@@ -4323,7 +4528,8 @@
       q: "*",
       query_by: "sku",
       filter_by: `sku:=[${inList}]`,
-      per_page: String(Math.min(unique.length, 250)),
+      /* un SKU puede tener varios documentos (configuraciones por potencia): se piden de sobra */
+      per_page: String(Math.min(unique.length * 4, 250)),
     });
     const res = await fetch(
       `${TS_HOST}/collections/${encodeURIComponent(TS_COLLECTION)}/documents/search?${params}`,
@@ -4332,13 +4538,33 @@
     if (!res.ok) throw new Error("Typesense " + res.status);
     const data = await res.json();
     const docs = (data.hits || []).map((hit) => hit.document).filter(Boolean);
+    /* En el orden de los SKU pedidos y, dentro de un mismo SKU, por `orden` (500W antes que 750W) */
     docs.sort((a, b) => {
       const ai = unique.findIndex((sku) => sku.toUpperCase() === String(a.sku || "").toUpperCase());
       const bi = unique.findIndex((sku) => sku.toUpperCase() === String(b.sku || "").toUpperCase());
-      return ai - bi;
+      return ai - bi || (a.orden || 0) - (b.orden || 0);
     });
     return docs;
   }
+
+  /* Módulos compatibles de un brazo configurable -> opciones de ángulo del selector */
+  async function loadModuleOptionsFor(hero) {
+    if (!hero || !isModuleAngleSku(hero.sku)) return;
+    const key = focusSkuKey(hero.sku);
+    if (moduleOptionsBySku[key]) return;
+    const order = listField(hero.productos_compatibles);
+    if (!order.length) return;
+    try {
+      /* los brazos de una misma línea comparten la lista de módulos: se pide una sola vez */
+      const orderKey = order.join("|").toUpperCase();
+      moduleDocsByOrder[orderKey] = moduleDocsByOrder[orderKey] || fetchDocsBySku(order);
+      const docs = await moduleDocsByOrder[orderKey];
+      moduleOptionsBySku[key] = buildModuleOptions(docs, order);
+    } catch (err) {
+      console.warn("[ficha] no se pudieron cargar los módulos compatibles", err);
+    }
+  }
+  const moduleDocsByOrder = Object.create(null);
 
   async function fetchDocsReferencingSku(sku) {
     const value = String(sku || "").trim();
@@ -4371,9 +4597,15 @@
     root.appendChild(docToItem(hero, true));
     variants.forEach((doc) => {
       if (!doc || !doc.sku) return;
-      if (String(doc.sku).toUpperCase() === String(hero.sku).toUpperCase()) return;
+      /* mismo documento que el héroe: se omite. Mismo SKU pero otro documento (otra potencia): se monta. */
+      if (docKeyOf(doc) === docKeyOf(hero)) return;
       root.appendChild(docToItem(doc, false));
     });
+  }
+
+  /* Clave del documento: id de Typesense (en productos comunes id === sku) */
+  function docKeyOf(doc) {
+    return String((doc && (doc.id || doc.sku)) || "").trim().toUpperCase();
   }
 
   async function loadFichaFromDb() {
@@ -4385,7 +4617,10 @@
     try {
       let docs = await fetchDocsBySku([sku]);
       if (!docs.length && sku !== sku.toUpperCase()) docs = await fetchDocsBySku([sku.toUpperCase()]);
-      const hero = docs[0];
+      /* Un SKU puede tener varios documentos (configuraciones que comparten SKU y URL).
+         Se abre el que dejó elegido el listado / la visita anterior (sessionStorage); si no, el primero. */
+      const storedId = readStoredDocId(docs[0] ? docs[0].sku : sku).toUpperCase();
+      const hero = (storedId && docs.find((doc) => docKeyOf(doc) === storedId)) || docs[0];
       if (!hero) {
         showFichaError("No encontramos el producto " + sku + ".");
         return;
@@ -4397,14 +4632,18 @@
         variantSkus.length ? fetchDocsBySku(variantSkus) : Promise.resolve([]),
         fetchDocsReferencingSku(hero.sku),
       ]);
-      const seen = new Set([String(hero.sku || "").toUpperCase()]);
+      /* Se deduplica por documento (id), no por SKU: las otras configuraciones del mismo SKU
+         (docs) entran como variantes del héroe. */
+      const seen = new Set([docKeyOf(hero)]);
       const variants = [];
-      listed.concat(referring).forEach((doc) => {
-        const skuKey = String(doc && doc.sku || "").toUpperCase();
-        if (!skuKey || seen.has(skuKey)) return;
-        seen.add(skuKey);
+      docs.concat(listed, referring).forEach((doc) => {
+        const key = docKeyOf(doc);
+        if (!doc || !doc.sku || !key || seen.has(key)) return;
+        seen.add(key);
         variants.push(doc);
       });
+      /* Brazos configurables: se cargan los módulos de cada uno (el héroe y sus variantes) antes de pintar */
+      await Promise.all([hero].concat(variants).map(loadModuleOptionsFor));
       mountProductItems(hero, variants);
       lastVariantSignature = "";
       userPickedVariant = false;
@@ -4517,6 +4756,7 @@
     setSheetText("ficha-eyebrow", [macro, family].filter(Boolean).join(" · "));
     forcedSheetUrl = absoluteProductUrl(doc);
     if (isFocusRackSku(sku)) specs["Ángulo de apertura"] = focusAngleFor(sku);
+    else if (isModuleAngleSku(sku)) applyModuleValues(specs, sku);
     updateSpecVals(specs, {
       SKU: sku,
       EAN13: ean13,
@@ -4530,7 +4770,9 @@
     if (!wanted) throw new Error("sin sku");
     let docs = await fetchDocsBySku([wanted]);
     if (!docs.length && wanted !== wanted.toUpperCase()) docs = await fetchDocsBySku([wanted.toUpperCase()]);
-    const doc = docs[0];
+    /* con varias configuraciones del mismo SKU, la que está abierta en la ficha */
+    const storedId = readStoredDocId(wanted).toUpperCase();
+    const doc = (storedId && docs.find((item) => docKeyOf(item) === storedId)) || docs[0];
     if (!doc) throw new Error("sin producto");
     return doc;
   }

@@ -78,18 +78,25 @@
       window.MacroledFocusAngle && typeof window.MacroledFocusAngle.get === "function"
         ? window.MacroledFocusAngle.get(sku)
         : "";
-    return { sku, nombre, img, focusAngulo };
+    /* id del documento activo, solo si difiere del SKU (configuraciones que comparten SKU, p. ej. 500W / 750W) */
+    const docId =
+      window.MacroledFocusAngle && typeof window.MacroledFocusAngle.docId === "function"
+        ? window.MacroledFocusAngle.docId()
+        : "";
+    return { sku, docId, nombre, img, focusAngulo };
   }
 
   function setCheckboxProduct(product) {
     if (!product) {
       cb.dataset.sku = "";
+      cb.dataset.docId = "";
       cb.dataset.nombre = "";
       cb.dataset.img = "";
       cb.disabled = true;
       return;
     }
     cb.dataset.sku = product.sku;
+    cb.dataset.docId = product.docId || "";
     cb.dataset.nombre = product.nombre || "";
     cb.dataset.img = product.img || "";
     cb.disabled = false;
@@ -211,18 +218,22 @@
       : "";
   }
 
+  /* Id de entrada: mismo criterio que MacroledCompare.entryIdFor
+     (SKU; SKU|ángulo en Focus; id del documento [|ángulo] si el SKU agrupa varias configuraciones) */
   function compareEntryId(product) {
     if (!product) return "";
     if (product.entryId) return String(product.entryId);
     const sku = String(product.sku || "").trim();
+    const docId = String(product.docId || "").trim();
     const angle = String(product.focusAngulo || "").trim();
+    if (docId && docId.toUpperCase() !== sku.toUpperCase()) return angle ? docId.toUpperCase() + "|" + angle : docId;
     if (angle) return sku.toUpperCase() + "|" + angle;
     return sku;
   }
 
-  function isCurrentAngleInList(list, sku) {
+  function isCurrentAngleInList(list, sku, docId) {
     const angle = currentFocusAngulo(sku);
-    const entryId = compareEntryId({ sku: sku, focusAngulo: angle });
+    const entryId = compareEntryId({ sku: sku, docId: docId, focusAngulo: angle });
     return list.some((p) => compareEntryId(p) === entryId);
   }
 
@@ -231,7 +242,7 @@
     const atLimit = list.length >= COMPARE_MAX;
     document.querySelectorAll(".compare-checkbox").forEach((input) => {
       const sku = input.dataset.sku;
-      const isSelected = !!sku && isCurrentAngleInList(list, sku);
+      const isSelected = !!sku && isCurrentAngleInList(list, sku, input.dataset.docId);
       input.checked = isSelected;
       input.disabled = !sku || (atLimit && !isSelected);
       const label = input.closest(".compare-row");
@@ -248,7 +259,7 @@
     if (changeBound) return;
     changeBound = true;
     cb.addEventListener("change", () => {
-      const { sku, nombre, img } = cb.dataset;
+      const { sku, docId, nombre, img } = cb.dataset;
       if (!sku) {
         cb.checked = false;
         return;
@@ -257,11 +268,12 @@
         const focusAngulo = currentFocusAngulo(sku);
         const updated = window.MacroledCompare.addToCompare({
           sku,
+          docId,
           nombre,
           img,
           focusAngulo,
         });
-        if (!isCurrentAngleInList(updated, sku)) {
+        if (!isCurrentAngleInList(updated, sku, docId)) {
           cb.checked = false;
           showMsg(`Máximo ${COMPARE_MAX} productos para comparar`);
         } else {
@@ -269,7 +281,7 @@
         }
       } else {
         const focusAngulo = currentFocusAngulo(sku);
-        window.MacroledCompare.removeFromCompare(compareEntryId({ sku: sku, focusAngulo: focusAngulo }));
+        window.MacroledCompare.removeFromCompare(compareEntryId({ sku: sku, docId: docId, focusAngulo: focusAngulo }));
         showMsg("");
       }
       renderCompareBar();

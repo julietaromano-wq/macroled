@@ -2423,6 +2423,7 @@ function cardTemplate(doc){
   const title = doc.nombre_typesense || doc.nombre || "Producto sin nombre";
   const productHref = doc.link_ficha_web || "";
   const sku = (doc.sku || doc.id || "").toString();
+  const docId = docIdOfDoc(doc);
   const escAttr = (s) => (s || "").toString().replace(/"/g, "&quot;");
   const tempHtml = buildLuzMediaDots(doc);
   const metaInner = tempHtml;
@@ -2438,7 +2439,7 @@ function cardTemplate(doc){
 
   const cardTag = productHref ? "a" : "div";
   return `
-    <${cardTag} class="card"${productHref ? ` href="${escAttr(productHref)}"` : ""} data-sku="${escAttr(sku)}"${productHref ? ` data-href="${escAttr(productHref)}"` : ""}>
+    <${cardTag} class="card"${productHref ? ` href="${escAttr(productHref)}"` : ""} data-sku="${escAttr(sku)}"${docId ? ` data-doc-id="${escAttr(docId)}"` : ""}${productHref ? ` data-href="${escAttr(productHref)}"` : ""}>
       <div class="media">
         <div class="media-frame${firstImg ? " is-loading" : ""}">
           ${badgesHtml}
@@ -2461,7 +2462,8 @@ function cardTemplate(doc){
           <label class="compare-action">
             <span class="cb-wrap">
               <input type="checkbox" class="compare-checkbox"
-                data-sku="${escAttr(sku)}"
+                data-sku="${escAttr(sku)}"${docId ? `
+                data-doc-id="${escAttr(docId)}"` : ""}
                 data-nombre="${escAttr(title)}"
                 data-img="${escAttr(firstImg)}">
               <span class="box">${ICON_CHECK}</span>
@@ -2473,6 +2475,32 @@ function cardTemplate(doc){
     </${cardTag}>
   `;
 }
+
+/* id del documento de Typesense, solo si difiere del SKU. Configuraciones del mismo producto
+   comercial (p. ej. Olimpus G2 500W y 750W) comparten SKU, ficha y URL, pero son cards,
+   entradas de comparación y selecciones distintas. En productos comunes id === sku -> "". */
+function docIdOfDoc(doc){
+  const id = String((doc && doc.id) || "").trim();
+  return id && id.toUpperCase() !== String((doc && doc.sku) || "").trim().toUpperCase() ? id : "";
+}
+
+/* Al abrir la ficha de una card con configuración (data-doc-id) se deja guardada en sessionStorage
+   ("ml_doc_<SKU>") para que la ficha abra ESA (la URL es la misma para todas las del SKU).
+   Se escucha click, click central y menú contextual ("abrir en pestaña nueva"). */
+function rememberDocChoice(link){
+  const docId = link && link.dataset && link.dataset.docId;
+  const sku = link && link.dataset && link.dataset.sku;
+  if(!docId || !sku) return;
+  try{ sessionStorage.setItem("ml_doc_" + String(sku).trim().toUpperCase(), docId); }catch(_){}
+}
+["click", "auxclick", "contextmenu"].forEach(type => {
+  document.addEventListener(type, (e) => {
+    const link = e.target.closest && e.target.closest("a[data-doc-id]");
+    if(!link) return;
+    if(e.target.closest(".compare-row, .nav-arrow, .temp-dots, .copy-sku, .card-sku-row, button, input, label")) return;
+    rememberDocChoice(link);
+  }, true);
+});
 
 function wireCardLinks(){
   // La card es un <a href> real: click normal, click central y clic derecho > "abrir en pestaña nueva"
@@ -2788,7 +2816,9 @@ function syncCompareCheckboxes(){
   const atLimit = list.length >= COMPARE_MAX;
   document.querySelectorAll(".compare-checkbox").forEach(cb => {
     const sku = cb.dataset.sku;
-    const isSelected = list.some(p => p.sku === sku);
+    const docId = cb.dataset.docId;
+    // Con docId (configuraciones que comparten SKU) se compara por documento; si no, por SKU como siempre
+    const isSelected = docId ? list.some(p => p.docId === docId) : list.some(p => p.sku === sku && !p.docId);
     cb.checked = isSelected;
     cb.disabled = atLimit && !isSelected;
     const row = cb.closest(".compare-row");
@@ -2813,12 +2843,13 @@ function wireCompareCheckboxes(){
     cb.dataset.wired = "1";
 
     const applyCompareState = () => {
-      const { sku, nombre, img } = cb.dataset;
+      const { sku, docId, nombre, img } = cb.dataset;
       if(cb.checked){
-        const updated = window.MacroledCompare.addToCompare({ sku, nombre, img: sourceImg(img) });
-        if(!updated.some(p => p.sku === sku)) cb.checked = false;
+        const updated = window.MacroledCompare.addToCompare({ sku, docId, nombre, img: sourceImg(img) });
+        if(!(docId ? updated.some(p => p.docId === docId) : updated.some(p => p.sku === sku))) cb.checked = false;
       } else {
-        window.MacroledCompare.removeFromCompare(sku);
+        // por documento si lo tiene (quita esa configuración, no las otras del mismo SKU); si no, por SKU
+        window.MacroledCompare.removeFromCompare(docId || sku);
       }
       renderCompareBar();
       syncCompareCheckboxes();
@@ -2986,9 +3017,11 @@ function glossaryRow(doc){
   const title = doc.nombre_typesense || doc.nombre || "Producto sin nombre";
   const sku = (doc.sku || doc.id || "").toString();
   const productHref = doc.link_ficha_web || "";
+  const docId = docIdOfDoc(doc);
+  const docAttrs = docId ? ` data-sku="${escAttr(sku)}" data-doc-id="${escAttr(docId)}"` : "";
   const values = glossaryValues(doc);
   const fichaHtml = productHref
-    ? `<a class="glossary-sku-file" href="${escAttr(productHref)}" title="Ver ficha" aria-label="Ver ficha de ${escAttr(sku)}">${ICON_GLOSSARY_LINK}</a>`
+    ? `<a class="glossary-sku-file" href="${escAttr(productHref)}"${docAttrs} title="Ver ficha" aria-label="Ver ficha de ${escAttr(sku)}">${ICON_GLOSSARY_LINK}</a>`
     : "";
   const skuHtml = `<span class="glossary-sku-wrap"><span class="glossary-sku-link">${highlightSearchMatch(sku)}</span>${fichaHtml}</span>`;
 
@@ -2997,7 +3030,7 @@ function glossaryRow(doc){
       <div class="glossary-product-inner">
       <label class="compare-action glossary-compare">
         <span class="cb-wrap">
-          <input type="checkbox" class="compare-checkbox" data-sku="${escAttr(sku)}" data-nombre="${escAttr(title)}" data-img="${escAttr(imgs[0] || "")}" aria-label="Comparar ${escAttr(sku)}">
+          <input type="checkbox" class="compare-checkbox" data-sku="${escAttr(sku)}"${docId ? ` data-doc-id="${escAttr(docId)}"` : ""} data-nombre="${escAttr(title)}" data-img="${escAttr(imgs[0] || "")}" aria-label="Comparar ${escAttr(docId ? title : sku)}">
           <span class="box">${ICON_CHECK}</span>
         </span>
       </label>
