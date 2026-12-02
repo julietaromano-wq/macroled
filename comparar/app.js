@@ -441,6 +441,8 @@ const MODULE_ANGLE_SKUS = new Set([
 ]);
 // `campo` de las filas del módulo que cambian con el ángulo (ángulo, flujo, eficiencia, tipo de LED)
 const MODULE_ANGLE_CAMPOS = ["angulo_de_apertura", "flujo_luminoso", "lumenes_w", "tipo_de_led"];
+// grupos del módulo cuyas filas se heredan en el brazo si no las trae (eléctricas y lumínicas)
+const MODULE_INHERIT_GROUPS = /el[eé]ctric|lum[ií]nic/i;
 
 function isModuleAngleDoc(doc){
   return !!doc && MODULE_ANGLE_SKUS.has(String(doc.sku || "").trim().toUpperCase());
@@ -492,7 +494,8 @@ function moduleForAngle(modules, angle){
   return list.find(m => m.angle === angle) || list[0] || null;
 }
 
-// Pisa las filas que dependen del módulo con las del módulo elegido
+// Pisa las filas que dependen del módulo con las del módulo elegido y suma las eléctricas / lumínicas del módulo
+// que el brazo no trae (valores originales, sin calcular: igual que en Focus, donde el rack trae los datos del módulo)
 function applyModuleAngle(product){
   if(!product || !product.modules || !product.modules.length) return product;
   const mod = moduleForAngle(product.modules, product.focusAngulo);
@@ -503,7 +506,10 @@ function applyModuleAngle(product){
   readEspecificaciones(mod.doc).forEach(row => {
     const key = String((row && row.campo) || "").trim();
     const valor = row && row.valor != null ? String(row.valor).trim() : "";
-    if(!MODULE_ANGLE_CAMPOS.includes(key) || !hasSpecValue(valor)) return;
+    if(!key || !hasSpecValue(valor)) return;
+    const override = MODULE_ANGLE_CAMPOS.includes(key);
+    const inherit = !override && MODULE_INHERIT_GROUPS.test(String(row.grupo || "")) && !hasSpecValue(product.specs[key]);
+    if(!override && !inherit) return;
     const isAngle = key === "angulo_de_apertura";
     product.specs[key] = isAngle ? mod.angle : valor;
     const label = isAngle ? "Ángulo de apertura" : String(row.nombre || key).trim();

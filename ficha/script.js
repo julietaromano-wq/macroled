@@ -1247,6 +1247,8 @@
   /* `campo` (Typesense) de las filas del módulo que cambian con el ángulo */
   const MODULE_ANGLE_CAMPOS = ["angulo_de_apertura", "flujo_luminoso", "lumenes_w", "tipo_de_led"];
   const MODULE_ANGLE_KEY = "Ángulo de apertura";
+  /* grupos del módulo cuyas filas se heredan en el brazo (como en Focus, donde el rack trae los datos del módulo) */
+  const MODULE_INHERIT_GROUPS = /el[eé]ctric|lum[ií]nic/i;
   const moduleOptionsBySku = Object.create(null); /* SKU -> [{ angle, values: { clave de spec: valor } }] */
   /* Ángulo elegido: uno solo para toda la línea. Los módulos son los mismos en todos los brazos, así que
      al pasar de una potencia o de un SKU a otro el ángulo se conserva (en memoria y en sessionStorage). */
@@ -1291,9 +1293,20 @@
     return option ? Object.assign({}, option.values, { [MODULE_ANGLE_KEY]: angle }) : null;
   }
 
+  /* Filas eléctricas y lumínicas del módulo elegido que el brazo NO trae: se muestran con su valor original */
+  function moduleInheritedFor(sku) {
+    const angle = moduleAngleFor(sku);
+    const option = moduleOptionsFor(sku).find((item) => item.angle === angle);
+    return option ? option.inherited : [];
+  }
+
   function applyModuleValues(specs, sku) {
     const values = moduleValuesFor(sku);
     if (values) Object.assign(specs, values);
+    /* lo propio del brazo (p. ej. su Potencia) nunca se pisa */
+    moduleInheritedFor(sku).forEach((row) => {
+      if (!hasSpecValue(specs[row.key])) specs[row.key] = row.valor;
+    });
     return specs;
   }
 
@@ -1305,37 +1318,55 @@
       if (!doc) return;
       const rows = Array.isArray(doc.especificaciones) ? doc.especificaciones : [];
       const values = {};
+      const inherited = [];
       let angle = "";
       rows.forEach((row) => {
         const campo = String((row && row.campo) || "").trim();
         const valor = row && row.valor != null ? String(row.valor).trim() : "";
-        if (!MODULE_ANGLE_CAMPOS.includes(campo) || !hasSpecValue(valor)) return;
+        if (!hasSpecValue(valor)) return;
+        const nombre = String((row && row.nombre) || campo).trim();
         if (campo === "angulo_de_apertura") {
           const n = parseInt(valor.replace(",", "."), 10);
-          angle = Number.isFinite(n) && /^\d+\s*°?$/.test(valor) ? n + "°" : valor;
+          angle = Number.isFinite(n) && /^d+s*°?$/.test(valor) ? n + "°" : valor;
           return;
         }
-        values[normalizeSpecKey(String(row.nombre || campo).trim())] = valor;
+        if (MODULE_ANGLE_CAMPOS.includes(campo)) {
+          values[normalizeSpecKey(nombre)] = valor;
+          return;
+        }
+        const grupo = String((row && row.grupo) || "").trim();
+        if (MODULE_INHERIT_GROUPS.test(grupo)) {
+          inherited.push({ key: normalizeSpecKey(nombre), valor: valor, grupo: grupo });
+        }
       });
-      if (angle) options.push({ angle: angle, values: values });
+      if (angle) options.push({ angle: angle, values: values, inherited: inherited });
     });
     return options;
   }
 
   function withModuleRows(groups, map, sku) {
     applyModuleValues(map, sku);
-    const keys = Object.keys(moduleValuesFor(sku) || {});
-    if (!keys.length) return groups;
+    /* filas a mostrar: las que cambian con el ángulo (lumínicas) + las heredadas del módulo, cada una en su grupo */
+    const wanted = Object.keys(moduleValuesFor(sku) || {}).map((key) => ({ key: key, grupo: "Lumínicas" }));
+    moduleInheritedFor(sku).forEach((row) => wanted.push({ key: row.key, grupo: row.grupo }));
+    if (!wanted.length) return groups;
     const copy = groups.map((group) => ({ ...group, rows: group.rows.slice() }));
-    let luminic = copy.find((group) => /lum[ií]nic/i.test(group.title));
-    if (!luminic) {
-      luminic = { title: "Características lumínicas", icon: ICON_SUN, rows: [] };
-      const electricIdx = copy.findIndex((group) => /el[eé]ctric/i.test(group.title));
-      copy.splice(electricIdx >= 0 ? electricIdx + 1 : 0, 0, luminic);
-    }
-    keys.forEach((key) => {
-      if (copy.some((group) => group.rows.some((row) => normalizeSpecKey(row.key) === key))) return;
-      luminic.rows.push({ key: key, tip: specTipFor(key) });
+    const groupFor = (grupo) => {
+      const electric = /el[eé]ctric/i.test(grupo);
+      const test = electric ? /el[eé]ctric/i : /lum[ií]nic/i;
+      let found = copy.find((group) => test.test(group.title));
+      if (!found) {
+        found = electric
+          ? { title: "Características eléctricas", icon: ICON_BOLT, rows: [] }
+          : { title: "Características lumínicas", icon: ICON_SUN, rows: [] };
+        const electricIdx = copy.findIndex((group) => /el[eé]ctric/i.test(group.title));
+        copy.splice(electric ? 0 : electricIdx >= 0 ? electricIdx + 1 : 0, 0, found);
+      }
+      return found;
+    };
+    wanted.forEach((item) => {
+      if (copy.some((group) => group.rows.some((row) => normalizeSpecKey(row.key) === item.key))) return;
+      groupFor(item.grupo).rows.push({ key: item.key, tip: specTipFor(item.key) });
     });
     return copy;
   }
