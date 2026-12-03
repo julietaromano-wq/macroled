@@ -67,7 +67,7 @@ const SPEC_SCHEMA = [
     { label: "Conectividad", key: "conectividad", tip: "Tipo de conectividad del producto (Wi‑Fi, RF, Bluetooth, etc.)." },
     { label: "Clase", key: "clase", tip: "Clase de aislamiento eléctrico del producto (I, II o III)." },
     { label: "Panel solar", key: "panel_solar", tip: "Indica si el producto incluye o es compatible con panel solar." },
-    { label: "Autonomía", key: "autonomia", tip: "Tiempo de uso con batería, según intensidad." }
+    { label: "Autonomía", key: "autonomia", tip: "Tiempo de funcionamiento con una carga completa de la batería." }
   ]},
   { categoria: "Características lumínicas", icon: ICON_SUN, filas: [
     { label: "Lm/W", key: "lumenes_w", tip: "Eficiencia lumínica: lúmenes que produce por cada vatio consumido." },
