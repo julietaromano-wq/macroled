@@ -243,7 +243,21 @@
     );
   }
 
+  function isProductDiscontinuo(doc) {
+    const raw = doc.discontinuo;
+    if (raw === true || raw === 1) return true;
+    const value = String(raw ?? "")
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "");
+    return ["si", "true", "1", "yes", "discontinuo"].includes(value);
+  }
+
+  // Discontinuo gana sobre Nuevo (mismo criterio que el catálogo).
   function buildNuevoBadge(doc) {
+    if (isProductDiscontinuo(doc))
+      return `<span class="ml-product-nuevo-badge is-discontinuo" aria-label="Producto discontinuo">Discontinuo</span>`;
     return isProductNuevo(doc)
       ? `<span class="ml-product-nuevo-badge" aria-label="Producto nuevo">Nuevo</span>`
       : "";

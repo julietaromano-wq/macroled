@@ -1371,3 +1371,12 @@ button.ai-launch svg .ai-icon-spark,
     visibility:hidden !important;
   }
 }
+
+/* Chip Discontinuo en la cabecera de la columna (mismo gris que el catalogo). */
+.cell.product-head .phead-badge{
+  position:absolute;top:12px;left:12px;z-index:2;
+  display:inline-flex;align-items:center;
+  padding:.4rem .65rem;border-radius:999px;
+  font-size:11px;font-weight:600;line-height:1;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;
+}
+.cell.product-head .phead-badge.is-discontinuo{background:#d5d5d5;color:#2c2b2b;}

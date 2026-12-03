@@ -605,6 +605,19 @@
   }
   .mc-form-error.mc-active{ display: block; }
 
+  /* Confirmación de envío (reemplaza el alert del navegador). */
+  .mc-form-success{
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--mc-brand-tint);
+    color: var(--mc-brand-dark);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .mc-form-success[hidden]{ display: none; }
+  .mc-form-success:focus{ outline: none; }
+
   /* ================= RESPONSIVE ================= */
   @media (max-width: 1500px){
     .mc-shell{ padding-inline: 48px; }

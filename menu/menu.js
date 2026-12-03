@@ -146,6 +146,7 @@ const MEGAMENU_DATA = [
         { name: "Invictus", count: "28 Productos", img: `${CDN}/250x250/filters:format(png)/MACROLED/1000/INVICTUS-1000W-10D-857.png`, href: "#" },
         { name: "Titan", count: "28 Productos", img: `${CDN}/filters:format(webp)/MACROLED/250/titan.png`, href: "#" },
         { name: "Focus", count: "28 Productos", img: `${CDN}/filters:format(webp)/MACROLED/250/focus.png`, href: "#" },
+        { name: "Olimpus G2", count: "12 Productos", img: `${CDN}/250x250/filters:format(webp)/MACROLED/WEB/OLIMPUSG2-BR-500W-750W_HERO.png`, href: "/productos?macrofamilia=Luminarias+de+Proyecto&familia=Reflectores&subfamilia=OLIMPUS+G2", isNew: true },
         { name: "Olimpus", count: "28 Productos", img: `${CDN}/filters:format(webp)/MACROLED/250/olimpus.png`, href: "#" },
         { name: "Industrial", count: "28 Productos", img: `${CDN}/filters:format(webp)/MACROLED/250/industrial.png`, href: "/productos?macrofamilia=Luminarias+de+Proyecto&familia=Reflectores&subfamilia=Reflector+Industrial" },
       ]},
@@ -321,7 +322,7 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
         || host === (window.location.hostname || "").replace(/^www\./, "").toLowerCase();
       if (!ours) return href;
       var slug = url.pathname.replace(/^\/+|\/+$/g, "");
-      if (slug === "arq") return "http://macroled.com.ar/arq";
+      if (slug === "arq") return "https://www.macroled.com.ar/arq";
       if (slug === "casafoa") return "https://www.macroled.com.ar/casafoa";
       if (slug === "nuevo-productos") {
         url.pathname = "/productos";
@@ -915,7 +916,11 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
     });
     document.addEventListener("click", (e) => {
       if (!root.classList.contains("is-open")) return;
-      if (root.contains(e.target)) return;
+      /* Al clickear una macrofamilia se redibujan las pestañas y el botón clickeado
+         sale del DOM: root.contains(e.target) da false aunque el click fue adentro.
+         composedPath() guarda el recorrido del momento del click. */
+      const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+      if (path.indexOf(root) !== -1 || root.contains(e.target)) return;
       close();
     });
     overlay.addEventListener("click", close);
@@ -1431,11 +1436,16 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
       }
       var label = (el.textContent || "").trim();
       var href = el.getAttribute("href") || "#";
-      if (label) links.push({ label: label, href: href, isContact: el.classList.contains("mm-contact") });
+      if (label) links.push({
+        label: label,
+        href: href,
+        isContact: el.classList.contains("mm-contact"),
+        targetBlank: (el.getAttribute("target") || "").toLowerCase() === "_blank",
+      });
     });
     if (links.length) return links;
     return [
-      { label: "Macroled ARQ", href: "http://macroled.com.ar/arq" },
+      { label: "Macroled ARQ", href: "https://www.macroled.com.ar/arq", targetBlank: true },
       { label: "Proyectos Lumínicos", href: "https://macroled.webflow.io/proyectos" },
       {
         label: "Novedades",

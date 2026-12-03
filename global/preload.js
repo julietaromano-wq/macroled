@@ -46,7 +46,7 @@
     "</div>";
 
   var finished = false;
-  var SAFETY_MS = 10000;
+  var SAFETY_MS = 6000; // tope: aunque Typesense tarde, la página se muestra
   var fill = 0;
   var fillRaf = 0;
   var fillStartedAt = 0;

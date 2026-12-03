@@ -46,7 +46,7 @@
           <input type="text" id="searchInput" placeholder="Buscar por nombre, SKU o descripción...">
           <button type="button" class="search-clear" id="searchClear" aria-label="Borrar búsqueda" title="Borrar búsqueda" hidden>×</button>
         </div>
-      <button class="filters-toggle" id="filtersToggle" type="button" title="Filtros">
+      <button class="filters-toggle" id="filtersToggle" type="button" title="Filtros" aria-controls="filtersAside" aria-expanded="false">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2.2" fill="#fff"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="16" cy="12" r="2.2" fill="#fff"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2.2" fill="#fff"/></svg>
           <span class="filters-count" id="filtersCount" aria-hidden="true" hidden>0</span>
           <span class="filters-toggle-label">Filtros</span>
@@ -67,8 +67,8 @@
           <option value="nuevo">Novedades</option>
         </select>
         <div class="view-toggle">
-          <button id="btnGrid" class="active" title="Vista grilla" aria-label="Vista grilla"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="6" cy="6" r="1.7"/><circle cx="12" cy="6" r="1.7"/><circle cx="18" cy="6" r="1.7"/><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/><circle cx="6" cy="18" r="1.7"/><circle cx="12" cy="18" r="1.7"/><circle cx="18" cy="18" r="1.7"/></svg></button>
-          <button id="btnList" title="Vista lista" aria-label="Vista lista"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+          <button type="button" id="btnGrid" class="active" title="Vista grilla" aria-label="Vista grilla"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="6" cy="6" r="1.7"/><circle cx="12" cy="6" r="1.7"/><circle cx="18" cy="6" r="1.7"/><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/><circle cx="6" cy="18" r="1.7"/><circle cx="12" cy="18" r="1.7"/><circle cx="18" cy="18" r="1.7"/></svg></button>
+          <button type="button" id="btnList" title="Vista lista" aria-label="Vista lista"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
         </div>
       </div>
     </div>
@@ -87,21 +87,21 @@
           document.getElementById("grid").innerHTML = new Array(19).join(card);
         })();
       </script>
-      <div class="pagination" id="pagination"></div>
+      <nav class="pagination" id="pagination" aria-label="Paginación"></nav>
     </div>
   </main>
 </div>
 
-<aside class="filters" id="filtersAside" aria-hidden="true">
+<aside class="filters" id="filtersAside">
   <div class="filters-mobile-header">
     <span>Filtros</span>
-    <button class="filters-close" id="filtersClose" aria-label="Cerrar filtros">×</button>
+    <button type="button" class="filters-close" id="filtersClose" aria-label="Cerrar filtros">×</button>
   </div>
   <div class="filters-mobile-nav" id="filtersMobileNav">
     <div class="fmn-screen fmn-list active" id="fmnList"></div>
     <div class="fmn-screen fmn-detail" id="fmnDetail">
       <div class="fmn-detail-header">
-        <button class="fmn-back" id="fmnBack" aria-label="Volver">
+        <button type="button" class="fmn-back" id="fmnBack" aria-label="Volver">
           <span class="fmn-back-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" height="10" viewBox="0 -960 960 960" width="14" fill="currentColor"><path d="m321-80-71-71 329-329-329-329 71-71 400 400L321-80Z"/></svg></span>
           <span class="fmn-detail-title" id="fmnDetailTitle"></span>
         </button>
@@ -110,7 +110,7 @@
     </div>
   </div>
   <div class="filters-mobile-footer">
-    <button class="filters-apply" id="filtersApply">Ver resultados</button>
+    <button type="button" class="filters-apply" id="filtersApply">Ver resultados</button>
   </div>
 </aside>
 

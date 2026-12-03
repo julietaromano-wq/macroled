@@ -797,6 +797,44 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Discontinuo (mismo lugar que Nuevo): gris #d5d5d5, texto grey-700, sin sombra, igual que /productos. */
+.ml-home .ml-product-card .badge.badge-discontinuo {
+  max-width: none;
+  overflow: visible;
+  background: #d5d5d5;
+  color: #2c2b2b;
+  box-shadow: none;
+  text-overflow: clip;
+}
+/* Dos chips juntos (Smart + Nuevo/Discontinuo): ambos a la izquierda, en fila, 8px de gap. */
+.ml-home .ml-product-card .media-badges-row {
+  position: absolute;
+  z-index: 3;
+  top: 0.6rem;
+  left: 0.6rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 1.2rem);
+}
+.ml-home .ml-product-card .media-badges-row .badge,
+.ml-home .ml-product-card .media-badges-row .smart-badge {
+  position: static;
+  flex: none;
+  max-width: none;
+}
+@media (max-width: 640px) {
+  .ml-home .ml-product-card .media-badges-row { gap: 4px; }
+  /* Mobile: Smart queda solo con el icono, en círculo. */
+  .ml-home .ml-product-card .smart-badge .smart-text { display: none; }
+  .ml-home .ml-product-card .smart-badge {
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    gap: 0;
+  }
+}
 .ml-home .ml-product-card .temp-dots {
   position: absolute;
   z-index: 2;

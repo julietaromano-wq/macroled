@@ -1301,3 +1301,8 @@ a.mm-group-label:hover {
 .ai-panel { z-index: 2147483647 !important; }
 
 
+/* Presionado: un tono mas fuerte que el hover (pestanas y familias del megamenu). */
+.mm-tab:active,
+.mm-tile:not(.is-disabled):active {
+  background: #d6ebfb;
+}

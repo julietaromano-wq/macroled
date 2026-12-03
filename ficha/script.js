@@ -2229,8 +2229,27 @@
     const base = origin || "https://www.macroled.com.ar";
     const url = new URL("/datasheet/", base.endsWith("/") ? base : base + "/");
     url.searchParams.set("sku", code);
+    const docId = chosenDocParam(code);
+    if (docId) url.searchParams.set("doc", docId);
     return url.href;
   }
+
+  /* Los botones de "Ficha técnica" arman su href al pintar; la configuración elegida se guarda
+     después. Al hacer clic se rehace el href para que lleve la configuración actual (?doc=). */
+  document.addEventListener(
+    "click",
+    (e) => {
+      const a = e.target && e.target.closest ? e.target.closest('a[href*="/datasheet/"]') : null;
+      if (!a) return;
+      try {
+        const u = new URL(a.href);
+        const code = u.searchParams.get("sku");
+        const fresh = code ? datasheetPageUrl(code, u.origin) : "";
+        if (fresh) a.href = fresh;
+      } catch (_) {}
+    },
+    true
+  );
 
   function datasheetUrl(sku) {
     return datasheetPageUrl(sku, "https://www.macroled.com.ar");
@@ -3018,6 +3037,32 @@
     }
   }
 
+  /* ?doc=<id> en la URL: lleva la configuración elegida a lugares donde sessionStorage no llega
+     (datasheet en otra pestaña, link compartido). */
+  function urlDocId() {
+    try {
+      return (new URLSearchParams(window.location.search).get("doc") || "").trim();
+    } catch (_) {
+      return "";
+    }
+  }
+
+  /* Documento elegido entre varios del mismo SKU: primero ?doc=, después sessionStorage, si no el primero. */
+  function pickChosenDoc(docs, sku) {
+    const ids = [urlDocId(), readStoredDocId(sku)].map((id) => id.toUpperCase()).filter(Boolean);
+    for (const id of ids) {
+      const found = docs.find((doc) => docKeyOf(doc) === id);
+      if (found) return found;
+    }
+    return docs[0];
+  }
+
+  /* id de la configuración a mandar en la URL (solo si difiere del SKU). */
+  function chosenDocParam(sku) {
+    const id = readStoredDocId(sku) || urlDocId();
+    return id && id.toUpperCase() !== String(sku || "").trim().toUpperCase() ? id : "";
+  }
+
   function collectSiblings(current) {
     const currentSku = (current.getAttribute("data-sku") || "").trim();
     const bySku = new Map();
@@ -3418,19 +3463,24 @@
       console.warn("[galeria] data-video presente pero no entró a la galería", videos);
     }
 
-    const nuevoRaw = (el.getAttribute("data-nuevo") || "").trim().toLowerCase();
-    const isNuevo = ["true", "1", "si", "sí", "yes"].includes(nuevoRaw);
+    // Chips del producto, mismo criterio que las cards del catálogo:
+    // Discontinuo gana sobre Nuevo; Smart va primero.
+    const isNuevo = isTruthyFlag(el.getAttribute("data-nuevo")) ||
+      /^nuevo$/i.test((el.getAttribute("data-nuevo") || "").trim());
+    const isDiscontinuo = isTruthyFlag(el.getAttribute("data-discontinuo")) ||
+      /^discontinuo$/i.test((el.getAttribute("data-discontinuo") || "").trim());
+    const isSmart = isSmartProduct(el, specs);
     const stageBadge = document.getElementById("stage-badge");
     if (stageBadge) {
-      stageBadge.textContent = "Nuevo";
-      stageBadge.hidden = !isNuevo;
+      stageBadge.textContent = isDiscontinuo ? "Discontinuo" : "Nuevo";
+      stageBadge.classList.toggle("is-discontinuo", isDiscontinuo);
+      stageBadge.setAttribute("aria-label", isDiscontinuo ? "Producto discontinuo" : "Producto nuevo");
+      stageBadge.hidden = !(isDiscontinuo || isNuevo);
     }
-
-    // Sincronizar smart-badge
     const smartBadgeEl = document.getElementById("smart-badge");
-    if (smartBadgeEl) {
-      smartBadgeEl.hidden = !isSmartProduct(el, specs);
-    }
+    if (smartBadgeEl) smartBadgeEl.hidden = !isSmart;
+    const stageBadges = document.getElementById("stageBadges");
+    if (stageBadges) stageBadges.hidden = !(isSmart || isDiscontinuo || isNuevo);
 
     syncActionDownloads(fichaUrl, catalogoUrl, manualUrl);
     syncFileCards({
@@ -3557,9 +3607,15 @@
            entradas de historial — si no, "atrás" recorre cada variante
            visitada en vez de volver directo a /productos. */
         window.history.replaceState({ sku, docId }, "", path);
-      } else if (docId) {
-        /* misma URL (configuraciones del mismo SKU): solo se actualiza el estado, la URL no cambia */
-        window.history.replaceState({ sku, docId }, "");
+      } else if (docId || urlDocId()) {
+        /* misma URL (configuraciones del mismo SKU): solo se actualiza el estado. Si se llegó con
+           ?doc= (link compartido), se acompaña la elección para que recargar no vuelva a la anterior. */
+        const next = new URL(window.location.href);
+        if (urlDocId()) {
+          if (docId) next.searchParams.set("doc", docId);
+          else next.searchParams.delete("doc");
+        }
+        window.history.replaceState({ sku, docId }, "", next.pathname + next.search + next.hash);
       }
     }
 
@@ -3883,7 +3939,27 @@
 
     function linkifyHtml(html) {
       const wrap = document.createElement("div");
-      wrap.innerHTML = html;
+      /* La respuesta del agente puede traer HTML: se parsea en un <template> (inerte, no carga
+         imágenes ni corre scripts) y solo se dejan etiquetas de texto y links http(s). */
+      const tpl = document.createElement("template");
+      tpl.innerHTML = String(html == null ? "" : html);
+      const ALLOWED = { BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, P: 1, UL: 1, OL: 1, LI: 1, SPAN: 1, A: 1, CODE: 1, SMALL: 1 };
+      (function clean(parent) {
+        Array.prototype.slice.call(parent.childNodes).forEach(function (node) {
+          if (node.nodeType === 3) return;
+          if (node.nodeType !== 1) { node.remove(); return; }
+          clean(node);
+          if (!ALLOWED[node.tagName]) {
+            if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|TEMPLATE|SVG|MATH)$/.test(node.tagName)) node.remove();
+            else node.replaceWith.apply(node, Array.prototype.slice.call(node.childNodes));
+            return;
+          }
+          const href = node.tagName === "A" ? (node.getAttribute("href") || "").trim() : "";
+          Array.prototype.slice.call(node.attributes).forEach(function (attr) { node.removeAttribute(attr.name); });
+          if (href && /^(https?:|mailto:|tel:|\/(?!\/))/i.test(href)) node.setAttribute("href", href);
+        });
+      })(tpl.content);
+      wrap.appendChild(tpl.content);
       function walk(node) {
         if (node.nodeType === 3) {
           const text = node.nodeValue;
@@ -4139,7 +4215,12 @@
   function sharePayload() {
     const sku = (document.getElementById("ficha-sku") || {}).textContent || "SPACE-B";
     const title = document.querySelector(".info h1")?.textContent?.trim() || "Producto Macroled";
-    const url = location.href.split("#")[0];
+    /* Con varias configuraciones del mismo SKU (Olimpus G2), el link lleva la elegida. */
+    const shareUrl = new URL(location.href.split("#")[0]);
+    const docId = chosenDocParam(sku);
+    if (docId) shareUrl.searchParams.set("doc", docId);
+    else shareUrl.searchParams.delete("doc");
+    const url = shareUrl.href;
     const text = `${title} (${sku.trim()}) — Macroled`;
     return { title, text, url };
   }
@@ -4524,6 +4605,7 @@
     setAttr(el, "data-subfamilia", doc.subfamilia);
     setAttr(el, "data-linea", doc.linea);
     setAttr(el, "data-nuevo", doc.nuevo === true || /^(true|1|si|sí|yes)$/i.test(String(doc.nuevo || "")) ? "true" : "");
+    setAttr(el, "data-discontinuo", doc.discontinuo === true || /^(true|1|si|sí|yes|discontinuo)$/i.test(String(doc.discontinuo || "")) ? "true" : "");
     setAttr(el, "data-link", path);
     setAttr(el, "data-product-url", path);
     setAttr(el, "data-descripcion", doc.descripcion);
@@ -4650,8 +4732,7 @@
       if (!docs.length && sku !== sku.toUpperCase()) docs = await fetchDocsBySku([sku.toUpperCase()]);
       /* Un SKU puede tener varios documentos (configuraciones que comparten SKU y URL).
          Se abre el que dejó elegido el listado / la visita anterior (sessionStorage); si no, el primero. */
-      const storedId = readStoredDocId(docs[0] ? docs[0].sku : sku).toUpperCase();
-      const hero = (storedId && docs.find((doc) => docKeyOf(doc) === storedId)) || docs[0];
+      const hero = pickChosenDoc(docs, docs[0] ? docs[0].sku : sku);
       if (!hero) {
         showFichaError("No encontramos el producto " + sku + ".");
         return;
@@ -4802,8 +4883,7 @@
     let docs = await fetchDocsBySku([wanted]);
     if (!docs.length && wanted !== wanted.toUpperCase()) docs = await fetchDocsBySku([wanted.toUpperCase()]);
     /* con varias configuraciones del mismo SKU, la que está abierta en la ficha */
-    const storedId = readStoredDocId(wanted).toUpperCase();
-    const doc = (storedId && docs.find((item) => docKeyOf(item) === storedId)) || docs[0];
+    const doc = pickChosenDoc(docs, wanted);
     if (!doc) throw new Error("sin producto");
     return doc;
   }

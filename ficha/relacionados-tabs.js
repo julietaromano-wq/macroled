@@ -114,9 +114,12 @@
   const isTemperatureSpec = (spec) =>
     /temperatura|luz|kelvin|\bcct\b/i.test(String(spec.label || "")) ||
     /\b\d{4}\s*k\b/i.test(String(spec.value || ""));
-  const isSmartSpec = (spec) =>
-    /^smart$/i.test(String(spec.value || "").trim()) ||
-    /\bsmart\b/i.test(String(spec.label || ""));
+  /* Smart por el valor, no por el nombre del atributo (mismo criterio que el catálogo). */
+  const isSmartSpec = (spec) => {
+    const value = String(spec.value || "").trim();
+    if (/^smart$/i.test(value)) return true;
+    return /\bsmart\b/i.test(String(spec.label || "")) && /^(si|sí|true|1)$/i.test(value);
+  };
 
   function variantSpec(doc) {
     const label = String(doc.nombre_attr_variantes || "").trim();
@@ -193,6 +196,25 @@
     return `<span class="temp-dots${
       keys.length >= 2 ? " is-collapsed" : ""
     }" tabindex="0" aria-label="Temperatura de luz"><span class="temp-dots-icon" aria-hidden="true">${ICON_BULB}</span>${rows}</span>`;
+  }
+
+  /* Nuevo / Discontinuo (gana Discontinuo), mismo criterio que el catálogo. */
+  function flagOn(raw, word) {
+    if (raw === true || raw === 1) return true;
+    const value = String(raw == null ? "" : raw)
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "");
+    return ["si", "true", "1", "yes", word].includes(value);
+  }
+
+  function buildStateBadge(doc) {
+    if (flagOn(doc.discontinuo, "discontinuo"))
+      return '<span class="ml-product-nuevo-badge is-discontinuo" aria-label="Producto discontinuo">Discontinuo</span>';
+    if (flagOn(doc.nuevo, "nuevo"))
+      return '<span class="ml-product-nuevo-badge" aria-label="Producto nuevo">Nuevo</span>';
+    return "";
   }
 
   function buildSmartBadge(doc) {
@@ -292,7 +314,7 @@
       : '<span class="ml-product-card__note">Sin imagen</span>';
     const badgesLeft = `<span class="ml-product-role-badge ${group.roleClass}">${
       group.role
-    }</span>`;
+    }</span>${buildStateBadge(doc)}`;
     const badgesRight = buildSmartBadge(doc);
     return `<${tag} class="ml-product-card${
       link ? "" : " ml-product-card--disabled"
@@ -521,10 +543,12 @@
       if (tab) tab.hidden = true;
     });
 
-    for (const group of GROUPS) {
-      if (seq !== loadSeq) return;
-      await loadGroup(group, ctx, seq);
-    }
+    await Promise.allSettled(
+      GROUPS.map((group) => {
+        if (seq !== loadSeq) return Promise.resolve();
+        return loadGroup(group, ctx, seq);
+      })
+    );
   }
 
   if (document.readyState === "loading") {

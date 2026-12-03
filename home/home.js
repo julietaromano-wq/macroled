@@ -239,6 +239,7 @@
     ].filter(p=>p.label&&p.value).map(p=>({label:p.label,value:mergeVariantValue(doc,p.label,p.value)}));
   }
   const isTemperatureSpec=spec=>/temperatura|luz|kelvin|\bcct\b/i.test(String(spec.label||""))||/\b\d{4}\s*k\b/i.test(String(spec.value||""));
+  /* Solo oculta la fila "Smart" de las specs visibles; el chip SMART se decide por valor (isProductSmart). */
   const isSmartSpec=spec=>/^smart$/i.test(String(spec.value||"").trim())||/\bsmart\b/i.test(String(spec.label||""));
   const normalizedLabel=value=>String(value||"").trim().toLocaleLowerCase("es");
   function variantSpec(doc){
@@ -305,10 +306,33 @@
   function buildNuevoBadge(doc){
     return isProductNuevo(doc)?'<span class="badge ml-highlight-badge" aria-label="Producto nuevo">NUEVO</span>':"";
   }
+  /* Discontinuo va en el mismo lugar que Nuevo; si un producto es ambas cosas, gana Discontinuo (igual que /productos). */
+  function isProductDiscontinuo(doc){
+    const raw=doc.discontinuo;
+    if(raw===true||raw===1) return true;
+    const value=String(raw??"").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+    return value==="si"||value==="true"||value==="1"||value==="yes"||value==="discontinuo";
+  }
+  function buildDiscontinuoBadge(doc){
+    return isProductDiscontinuo(doc)?'<span class="badge badge-discontinuo" aria-label="Producto discontinuo">DISCONTINUO</span>':"";
+  }
   const ICON_WIFI='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>';
+  /* Mismo criterio que /productos: solo mira el valor (campo smart/es_smart o attr2 = Sí/true), nunca la etiqueta. */
+  const isSmartYesValue=value=>{
+    if(value===true||value===1) return true;
+    const v=String(value??"").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+    return v==="si"||v==="true"||v==="1"||v==="yes"||v==="smart";
+  };
+  const isProductSmart=doc=>[doc.smart,doc.es_smart,doc.attr_2,doc.attr2].some(isSmartYesValue);
   function buildSmartBadge(doc){
-    const directSmart=doc.smart===true||doc.es_smart===true||[doc.smart,doc.es_smart].some(value=>/^(si|sí|true|1|smart)$/i.test(String(value||"").trim()));
-    return directSmart||rawSpecs(doc).some(isSmartSpec)?`<span class="smart-badge" aria-label="Producto Smart">${ICON_WIFI}SMART</span>`:"";
+    return isProductSmart(doc)?`<span class="smart-badge" aria-label="Producto Smart">${ICON_WIFI}<span class="smart-text">SMART</span></span>`:"";
+  }
+  /* Un chip: Nuevo/Discontinuo arriba a la izquierda y Smart arriba a la derecha.
+     Dos chips: ambos a la izquierda en fila (.media-badges-row), primero Smart. */
+  function buildMediaBadges(doc){
+    const state=buildDiscontinuoBadge(doc)||buildNuevoBadge(doc),smart=buildSmartBadge(doc);
+    if(state&&smart) return `<div class="media-badges-row">${smart}${state}</div>`;
+    return `${state}${smart?`<div class="media-badges-left">${smart}</div>`:""}`;
   }
   const filterValue=value=>String(value??"").replace(/`/g,"\\`");
   const shuffled=items=>{const copy=[...items];for(let index=copy.length-1;index>0;index--){const swap=Math.floor(Math.random()*(index+1));[copy[index],copy[swap]]=[copy[swap],copy[index]]}return copy};
@@ -384,10 +408,9 @@
     const image=imgs.length
       ?`<img src="${escapeHTML(imgs[0])}" alt="${escapeHTML(name)}" loading="lazy" width="400" height="400">`
       :'<span class="ml-product-card__note">Sin imagen</span>';
-    const smart=buildSmartBadge(doc);
     const temp=buildTempBadge(doc);
     const linkAttrs=link?` href="${escapeHTML(link)}" data-href="${escapeHTML(link)}"`:"";
-    return `<${tag} class="ml-product-card${link?"":" ml-product-card--disabled"}"${linkAttrs} data-id="${escapeHTML(doc.id||doc.sku||"")}"><div class="media"><div class="media-frame">${buildNuevoBadge(doc)}${smart?`<div class="media-badges-left">${smart}</div>`:""}${image}</div>${temp?`<div class="card-overlays">${temp}</div>`:""}</div><div class="card-content"><div class="ml-card-body"><div class="card-title" title="${escapeHTML(name)}">${escapeHTML(name)}</div>${specsHtml?`<div class="specs">${specsHtml}</div>`:""}</div></div></${tag}>`;
+    return `<${tag} class="ml-product-card${link?"":" ml-product-card--disabled"}"${linkAttrs} data-id="${escapeHTML(doc.id||doc.sku||"")}"><div class="media"><div class="media-frame">${buildMediaBadges(doc)}${image}</div>${temp?`<div class="card-overlays">${temp}</div>`:""}</div><div class="card-content"><div class="ml-card-body"><div class="card-title" title="${escapeHTML(name)}">${escapeHTML(name)}</div>${specsHtml?`<div class="specs">${specsHtml}</div>`:""}</div></div></${tag}>`;
   }
   function loadingSkeletons(count=5){
     const total=Math.max(1,Number(count)||5);
@@ -621,8 +644,11 @@
     if (options.autoplayMs) {
       const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
       let timer = 0;
+      // Pausa mientras el puntero está encima o el foco está dentro del carrusel.
+      let hovered = false;
+      let focused = false;
       const tick = () => {
-        if (document.hidden || reducedMotion.matches || track.classList.contains("is-dragging")) return;
+        if (hovered || focused || document.hidden || reducedMotion.matches || track.classList.contains("is-dragging")) return;
         const max = track.scrollWidth - track.clientWidth;
         if (max <= 4) return;
         if (track.scrollLeft >= max - 4) {
@@ -646,11 +672,28 @@
       };
       prev.onclick = () => manual(-1);
       next.onclick = () => manual(1);
+      // pointerenter solo con mouse: en touch un tap dispara mouseenter sin mouseleave y dejaría el carrusel pausado.
+      const onEnter = event => { if (event.pointerType === "mouse") hovered = true; };
+      const onLeave = event => { if (event.pointerType !== "mouse") return; hovered = false; start(); };
+      const onFocusIn = () => { focused = true; };
+      const onFocusOut = event => {
+        if (root.contains(event.relatedTarget)) return;
+        focused = false;
+        start();
+      };
       document.addEventListener("visibilitychange", onVisibility);
+      root.addEventListener("pointerenter", onEnter);
+      root.addEventListener("pointerleave", onLeave);
+      root.addEventListener("focusin", onFocusIn);
+      root.addEventListener("focusout", onFocusOut);
       start();
       root._featuredAutoplayCleanup = () => {
         clearInterval(timer);
         document.removeEventListener("visibilitychange", onVisibility);
+        root.removeEventListener("pointerenter", onEnter);
+        root.removeEventListener("pointerleave", onLeave);
+        root.removeEventListener("focusin", onFocusIn);
+        root.removeEventListener("focusout", onFocusOut);
       };
     }
 
@@ -1258,8 +1301,17 @@
     const rise = () => goTo(riseTarget());
     const fall = () => goTo(0);
 
+    /* El paso portada -> sección solo aplica a la página. Se ignora dentro del menú,
+       el buscador, el asistente u otros paneles, y al escribir en un campo. */
+    const OVERLAY_SELECTOR = "#macroled-menu, [role=dialog], [aria-modal=true], .ai-panel, .ai-backdrop";
+    const inOverlay = target => !!(target && target.closest && target.closest(OVERLAY_SELECTOR));
+    const isTypingTarget = target => !!(target && target.closest &&
+      target.closest("input, textarea, select, [contenteditable=''], [contenteditable=true]"));
+    const isActivatable = target => !!(target && target.closest &&
+      target.closest("button, a[href], summary, [role=button], [role=tab], [role=link]"));
+
     window.addEventListener("wheel", event => {
-      if (reducedMotion.matches) return;
+      if (reducedMotion.matches || inOverlay(event.target)) return;
       if (animating) {
         event.preventDefault();
         return;
@@ -1280,7 +1332,7 @@
     }, { passive: true });
 
     window.addEventListener("touchmove", event => {
-      if (reducedMotion.matches) return;
+      if (reducedMotion.matches || inOverlay(event.target)) return;
       if (animating) {
         event.preventDefault();
         return;
@@ -1299,7 +1351,10 @@
     }, { passive: false });
 
     window.addEventListener("keydown", event => {
-      if (reducedMotion.matches || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (reducedMotion.matches || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+      if (inOverlay(event.target) || isTypingTarget(event.target)) return;
+      // Espacio sobre un botón o link lo activa; no se usa para mover la página.
+      if (event.key === " " && isActivatable(event.target)) return;
       if (animating) {
         if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", " "].includes(event.key)) {
           event.preventDefault();
@@ -2231,7 +2286,27 @@
 
     function linkifyHtml(html) {
       const wrap = document.createElement("div");
-      wrap.innerHTML = html;
+      /* La respuesta del agente puede traer HTML: se parsea en un <template> (inerte, no carga
+         imágenes ni corre scripts) y solo se dejan etiquetas de texto y links http(s). */
+      const tpl = document.createElement("template");
+      tpl.innerHTML = String(html == null ? "" : html);
+      const ALLOWED = { BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, P: 1, UL: 1, OL: 1, LI: 1, SPAN: 1, A: 1, CODE: 1, SMALL: 1 };
+      (function clean(parent) {
+        Array.prototype.slice.call(parent.childNodes).forEach(function (node) {
+          if (node.nodeType === 3) return;
+          if (node.nodeType !== 1) { node.remove(); return; }
+          clean(node);
+          if (!ALLOWED[node.tagName]) {
+            if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|TEMPLATE|SVG|MATH)$/.test(node.tagName)) node.remove();
+            else node.replaceWith.apply(node, Array.prototype.slice.call(node.childNodes));
+            return;
+          }
+          const href = node.tagName === "A" ? (node.getAttribute("href") || "").trim() : "";
+          Array.prototype.slice.call(node.attributes).forEach(function (attr) { node.removeAttribute(attr.name); });
+          if (href && /^(https?:|mailto:|tel:|\/(?!\/))/i.test(href)) node.setAttribute("href", href);
+        });
+      })(tpl.content);
+      wrap.appendChild(tpl.content);
       function walk(node) {
         if (node.nodeType === 3) {
           const text = node.nodeValue;

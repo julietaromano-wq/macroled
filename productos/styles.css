@@ -4413,9 +4413,19 @@ body.assistant-open > #aiLaunch.ai-launch{
 #macroled-productos .facet-row.familia-row{
   font-weight:400 !important;
 }
+/* Familia: mismo hover que Macrofamilia (fondo celeste, texto azul). */
 #macroled-productos .facet-row.familia-row:hover{
-  background:transparent !important;
-  color:var(--filter-row-text) !important;
+  background:rgb(227,242,253) !important;
+  color:rgb(0,110,165) !important;
+  font-weight:600 !important;
+}
+/* Presionado: un tono más fuerte que el hover, para que el click se note al instante
+   (sobre todo en touch, donde no hay hover). */
+#macroled-productos .macro-row:active,
+#macroled-productos .facet-row.familia-row:active,
+#macroled-productos .facet-row:active{
+  background:rgb(214,235,251) !important;
+  color:rgb(0,110,165) !important;
 }
 #macroled-productos .ai-launch{
   bottom:max(20px,env(safe-area-inset-bottom,0px)) !important;

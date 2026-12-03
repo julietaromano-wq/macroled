@@ -2465,7 +2465,8 @@ function cardTemplate(doc){
                 data-sku="${escAttr(sku)}"${docId ? `
                 data-doc-id="${escAttr(docId)}"` : ""}
                 data-nombre="${escAttr(title)}"
-                data-img="${escAttr(firstImg)}">
+                data-img="${escAttr(firstImg)}"
+                aria-label="${escapeHtml(`Comparar ${title}`)}">
               <span class="box">${ICON_CHECK}</span>
             </span>
             <span class="compare-label">Comparar</span>
@@ -2671,14 +2672,14 @@ function wireCarousels(){
 /* =========================================================
    COMPARAR: link con contexto de origen
    ========================================================= */
-/* Página de comparación en Webflow: /nuevo-comparativa
+/* Página de comparación en Webflow: /comparativa
    - En prototipo local archivos_finales/productos/: ../../comparar/ */
 const COMPARE_PAGE_URL = (() => {
   try{
     const path = (location.pathname || "").replace(/\\/g, "/");
     if(/\/archivos_finales\/productos(\/|$)/i.test(path)) return "../../comparar/";
   }catch(_){}
-  return "/nuevo-comparativa";
+  return "/comparativa";
 })();
 
 // Arma la URL a la página de comparación con dos query params:
@@ -3116,7 +3117,7 @@ function renderPagination(found){
   let html = `<button ${state.page === 1 ? "disabled" : ""} data-p="${state.page - 1}">‹ Anterior</button>`;
   for(let p = 1; p <= totalPages; p++){
     if(p === 1 || p === totalPages || Math.abs(p - state.page) <= 1){
-      html += `<button class="${p === state.page ? "active" : ""}" data-p="${p}">${p}</button>`;
+      html += `<button type="button" class="${p === state.page ? "active" : ""}" data-p="${p}"${p === state.page ? ' aria-current="page"' : ""}>${p}</button>`;
     }else if(p === state.page - 2 || p === state.page + 2){
       html += `<span style="align-self:center">…</span>`;
     }
@@ -3596,24 +3597,85 @@ function initFiltersCollapsed(){
   setFiltersCollapsed(collapsed);
 }
 
+/* Accesibilidad del drawer: mismo breakpoint que el CSS (max-width:900px).
+   En desktop el aside es la sidebar y nunca se oculta a lectores de
+   pantalla; en mobile se oculta (aria-hidden + inert) solo si está cerrado. */
+const filtersDrawerMq = window.matchMedia("(max-width:900px)");
+const FILTERS_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+function isFiltersDrawerOpen(){
+  return filtersAside.classList.contains("open");
+}
+function syncFiltersAsideA11y(){
+  const open = isFiltersDrawerOpen();
+  const hidden = filtersDrawerMq.matches && !open;
+  if(hidden){
+    filtersAside.setAttribute("aria-hidden", "true");
+    filtersAside.inert = true;
+  } else {
+    filtersAside.removeAttribute("aria-hidden");
+    filtersAside.inert = false;
+  }
+  filtersToggle.setAttribute("aria-expanded", open ? "true" : "false");
+}
+function getFiltersFocusable(){
+  return Array.from(filtersAside.querySelectorAll(FILTERS_FOCUSABLE)).filter(el => el.offsetParent !== null);
+}
 function openFiltersDrawer(){
   syncPendingFromCommitted();
   filtersAside.classList.add("open");
-  filtersAside.setAttribute("aria-hidden", "false");
+  syncFiltersAsideA11y();
   filtersBackdrop.classList.add("open");
   document.body.classList.add("filters-open");
   document.body.style.overflow = "hidden";
   goToListScreen();
   renderMobileFilters(lastFacetCounts);
   updatePendingResultsCount();
+  const first = getFiltersFocusable()[0];
+  if(first){
+    first.focus({ preventScroll:true });
+  } else {
+    filtersAside.setAttribute("tabindex", "-1");
+    filtersAside.focus({ preventScroll:true });
+  }
 }
 function closeFiltersDrawer(){
+  const wasOpen = isFiltersDrawerOpen();
   filtersAside.classList.remove("open");
-  filtersAside.setAttribute("aria-hidden", "true");
+  syncFiltersAsideA11y();
   filtersBackdrop.classList.remove("open");
   document.body.classList.remove("filters-open");
   document.body.style.overflow = "";
+  if(wasOpen && filtersDrawerMq.matches) filtersToggle.focus({ preventScroll:true });
 }
+syncFiltersAsideA11y();
+if(filtersDrawerMq.addEventListener) filtersDrawerMq.addEventListener("change", syncFiltersAsideA11y);
+else if(filtersDrawerMq.addListener) filtersDrawerMq.addListener(syncFiltersAsideA11y);
+document.addEventListener("keydown", (e) => {
+  if(!isFiltersDrawerOpen() || !filtersDrawerMq.matches) return;
+  if(e.key === "Escape"){
+    closeFiltersDrawer();
+    return;
+  }
+  if(e.key !== "Tab") return;
+  const focusable = getFiltersFocusable();
+  if(!focusable.length){
+    e.preventDefault();
+    return;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  const active = document.activeElement;
+  if(!filtersAside.contains(active)){
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  } else if(e.shiftKey && (active === first || active === filtersAside)){
+    e.preventDefault();
+    last.focus();
+  } else if(!e.shiftKey && active === last){
+    e.preventDefault();
+    first.focus();
+  }
+});
 filtersToggle.addEventListener("click", openFiltersDrawer);
 filtersClose.addEventListener("click", closeFiltersDrawer);
 filtersBackdrop.addEventListener("click", closeFiltersDrawer);
@@ -4382,7 +4444,27 @@ if(typeof requestIdleCallback === "function"){
 
     function linkifyHtml(html) {
       const wrap = document.createElement("div");
-      wrap.innerHTML = html;
+      /* La respuesta del agente puede traer HTML: se parsea en un <template> (inerte, no carga
+         imágenes ni corre scripts) y solo se dejan etiquetas de texto y links http(s). */
+      const tpl = document.createElement("template");
+      tpl.innerHTML = String(html == null ? "" : html);
+      const ALLOWED = { BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, P: 1, UL: 1, OL: 1, LI: 1, SPAN: 1, A: 1, CODE: 1, SMALL: 1 };
+      (function clean(parent) {
+        Array.prototype.slice.call(parent.childNodes).forEach(function (node) {
+          if (node.nodeType === 3) return;
+          if (node.nodeType !== 1) { node.remove(); return; }
+          clean(node);
+          if (!ALLOWED[node.tagName]) {
+            if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|TEMPLATE|SVG|MATH)$/.test(node.tagName)) node.remove();
+            else node.replaceWith.apply(node, Array.prototype.slice.call(node.childNodes));
+            return;
+          }
+          const href = node.tagName === "A" ? (node.getAttribute("href") || "").trim() : "";
+          Array.prototype.slice.call(node.attributes).forEach(function (attr) { node.removeAttribute(attr.name); });
+          if (href && /^(https?:|mailto:|tel:|\/(?!\/))/i.test(href)) node.setAttribute("href", href);
+        });
+      })(tpl.content);
+      wrap.appendChild(tpl.content);
       function walk(node) {
         if (node.nodeType === 3) {
           const text = node.nodeValue;

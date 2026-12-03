@@ -335,7 +335,7 @@
       }
 
       if(file.size > MAX_FILE_SIZE){
-        alert('El archivo supera el máximo de 10 MB.');
+        showFormError('El archivo supera el máximo de 10 MB.');
         resetUploadZone(zone);
         return;
       }
@@ -388,11 +388,37 @@
       zone.addEventListener('drop', function(e){
         const file = e.dataTransfer.files[0];
         if(!file) return;
+        // Al soltar un archivo no se aplica el "accept" del input: se valida a mano.
+        if(!fileMatchesAccept(file, input.getAttribute("accept"))){
+          showFormError("Formato no admitido. Subí una imagen o un PDF.");
+          return;
+        }
         const dt = new DataTransfer();
         dt.items.add(file);
         input.files = dt.files;
         updateUploadZone(zone, file);
       });
+    }
+
+    function fileMatchesAccept(file, accept){
+      if(!accept) return true;
+      const name = (file.name || "").toLowerCase();
+      const type = (file.type || "").toLowerCase();
+      return accept.split(",").map(function(a){ return a.trim().toLowerCase(); }).some(function(rule){
+        if(!rule) return false;
+        if(rule.charAt(0) === ".") return name.endsWith(rule);
+        if(rule.slice(-2) === "/*") return type.indexOf(rule.slice(0, -1)) === 0;
+        return type === rule;
+      });
+    }
+
+    // Mensajes dentro del formulario (en lugar de alert del navegador).
+    function showFormError(message){
+      const box = document.getElementById('mc-form-error');
+      if(!box){ return; }
+      box.textContent = message;
+      box.classList.add('mc-active');
+      box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
 
     document.querySelectorAll('[data-upload]').forEach(initUploadZone);
@@ -436,11 +462,16 @@
     const mcForm = document.getElementById('mc-contact-form');
     const mcSubmitBtn = document.getElementById('mc-submit-btn');
     const mcFormError = document.getElementById('mc-form-error');
+    // Texto original del error (el de "no se pudo enviar"); se restaura en cada envío.
+    const mcFormErrorDefault = mcFormError ? mcFormError.innerHTML : "";
+    const mcFormSuccess = document.getElementById('mc-form-success');
     // const newsletterConsent = document.getElementById('mc-acepta-newsletter');
 
     mcForm.addEventListener('submit', function(e){
       e.preventDefault();
       mcFormError.classList.remove('mc-active');
+      mcFormError.innerHTML = mcFormErrorDefault;
+      if(mcFormSuccess) mcFormSuccess.hidden = true;
 
       const provinciaOk = setSelectValidity(provinciaSelect, !!provinciaSelect.value);
       const tipoOk = setSelectValidity(tipoSelect, !!tipoSelect.value);
@@ -512,7 +543,11 @@
           mcForm.reset();
           resetUploadZone(uploadZone);
           updateConditionals(tipoSelect.value);
-          alert('¡Gracias! Tu consulta fue enviada correctamente.');
+          if(mcFormSuccess){
+            mcFormSuccess.hidden = false;
+            mcFormSuccess.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            mcFormSuccess.focus({ preventScroll: true });
+          }
         })
         .catch(function(err){
           console.error('Error enviando formulario:', err);

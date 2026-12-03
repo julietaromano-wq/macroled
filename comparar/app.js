@@ -724,6 +724,7 @@ function mapDocToCompared(doc, extras){
     name: doc.nombre || doc.nombre_typesense || extras.nombre || "Producto sin nombre",
     img,
     ficha: doc.link_ficha_web || "#",
+    discontinuo: isDocDiscontinuo(doc),
     specs: mapAtributosToSpecs(doc),
     specRows: specRowsFromDoc(doc),
     variants,
@@ -731,6 +732,13 @@ function mapDocToCompared(doc, extras){
     modules,
     focusAngulo: extras.focusAngulo || ""
   });
+}
+
+// Discontinuo: booleano en Typesense; se aceptan también "Sí"/"true".
+function isDocDiscontinuo(doc){
+  const raw = doc && doc.discontinuo;
+  if(raw === true || raw === 1) return true;
+  return /^(si|sí|true|1|yes|discontinuo)$/i.test(String(raw == null ? "" : raw).trim());
 }
 
 // clave del documento activo de un producto de la lista (docId si lo tiene; si no, el SKU)
@@ -1022,7 +1030,7 @@ async function searchTypesenseModal(query){
     filter_by: BASE_FILTER,
     per_page: "20",
     page: "1",
-    include_fields: "id,sku,nombre,nombre_typesense,descripcion,macrofamilia,familia,multiimage,imagen,link_ficha_web,variantes_sku,productos_compatibles,es_principal,especificaciones"
+    include_fields: "id,sku,nombre,nombre_typesense,descripcion,macrofamilia,familia,multiimage,imagen,link_ficha_web,variantes_sku,productos_compatibles,es_principal,especificaciones,discontinuo"
   });
   const scores = [];
   const macro = reference && reference.macrofamilia ? `macrofamilia:=${tsFilterValue(reference.macrofamilia)}` : "";
@@ -1203,6 +1211,7 @@ function render(){
           <button class="remove" data-remove="${p.id}" title="Quitar de la comparación">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
+          ${p.discontinuo ? `<span class="phead-badge is-discontinuo">Discontinuo</span>` : ""}
           ${linkOpen}
           ${productThumbHtml(p)}
           <div class="pname">${escHtml(p.name)}</div>
@@ -1490,13 +1499,13 @@ const PRODUCTS_PAGE_FALLBACK = (() => {
       return "../productos/";
     }
   }catch(_){}
-  return "/nuevo-productos";
+  return "/productos";
 })();
 const urlParams = new URLSearchParams(location.search);
 
 function isComparePath(pathname){
   const path = String(pathname || "").replace(/\/+$/, "").toLowerCase();
-  return /nuevo-comparativa$/.test(path) || /\/comparar$/.test(path) || /comparar\.html$/.test(path);
+  return /comparativa$/.test(path) || /\/comparar$/.test(path) || /comparar\.html$/.test(path);
 }
 
 function isSafeBackUrl(url){
@@ -1506,7 +1515,9 @@ function isSafeBackUrl(url){
     if(isComparePath(u.pathname)) return false;
     const host = u.hostname.toLowerCase();
     if(host === location.hostname.toLowerCase()) return true;
-    return host === "macroled.com"
+    return host === "macroled.com.ar"
+      || host === "www.macroled.com.ar"
+      || host === "macroled.com"
       || host === "www.macroled.com"
       || host.endsWith(".macroled.com")
       || host === "macroled.webflow.io"
@@ -1959,7 +1970,27 @@ resolveProductsFromStorage();
 
     function linkifyHtml(html) {
       const wrap = document.createElement("div");
-      wrap.innerHTML = html;
+      /* La respuesta del agente puede traer HTML: se parsea en un <template> (inerte, no carga
+         imágenes ni corre scripts) y solo se dejan etiquetas de texto y links http(s). */
+      const tpl = document.createElement("template");
+      tpl.innerHTML = String(html == null ? "" : html);
+      const ALLOWED = { BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, P: 1, UL: 1, OL: 1, LI: 1, SPAN: 1, A: 1, CODE: 1, SMALL: 1 };
+      (function clean(parent) {
+        Array.prototype.slice.call(parent.childNodes).forEach(function (node) {
+          if (node.nodeType === 3) return;
+          if (node.nodeType !== 1) { node.remove(); return; }
+          clean(node);
+          if (!ALLOWED[node.tagName]) {
+            if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|TEMPLATE|SVG|MATH)$/.test(node.tagName)) node.remove();
+            else node.replaceWith.apply(node, Array.prototype.slice.call(node.childNodes));
+            return;
+          }
+          const href = node.tagName === "A" ? (node.getAttribute("href") || "").trim() : "";
+          Array.prototype.slice.call(node.attributes).forEach(function (attr) { node.removeAttribute(attr.name); });
+          if (href && /^(https?:|mailto:|tel:|\/(?!\/))/i.test(href)) node.setAttribute("href", href);
+        });
+      })(tpl.content);
+      wrap.appendChild(tpl.content);
       function walk(node) {
         if (node.nodeType === 3) {
           const text = node.nodeValue;
