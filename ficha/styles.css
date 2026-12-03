@@ -1361,10 +1361,15 @@ button.dl-card{
 
 /* Nuevo arriba a la izquierda, Smart arriba a la derecha — mismo
    layout que nuevo-home-final cuando coinciden los dos (no se apilan). */
+/* Varios chips juntos (ej. Compatible + Nuevo) van en fila, como en el catálogo. */
 .ml-product-card .media-badges-left{
   position:absolute;z-index:2;
   top:.6rem;left:.6rem;
-  display:flex;flex-direction:column;align-items:flex-start;gap:6px;
+  display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;
+  max-width:calc(100% - 1.2rem);
+}
+@media (max-width:640px){
+  .ml-product-card .media-badges-left{gap:4px;}
 }
 .ml-product-card .media-badges-right{
   position:absolute;z-index:2;
