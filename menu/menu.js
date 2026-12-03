@@ -1446,19 +1446,19 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
     if (links.length) return links;
     return [
       { label: "Macroled ARQ", href: "https://www.macroled.com.ar/arq", targetBlank: true },
-      { label: "Proyectos Lumínicos", href: "https://macroled.webflow.io/proyectos" },
+      { label: "Proyectos Lumínicos", href: "/proyectos" },
       {
         label: "Novedades",
         children: {
           title: "Novedades",
           items: [
-            { label: "Noticias", href: "https://macroled.webflow.io/nuevo-novedades" },
+            { label: "Noticias", href: "/novedades" },
             { label: "Casa FOA", href: "https://www.macroled.com.ar/casafoa", targetBlank: true },
           ],
         },
       },
-      { label: "Descargas", href: "https://macroled.webflow.io/nuevo-descargas" },
-      { label: "Contacto", href: "https://macroled.webflow.io/nuevo-contacto", isContact: true },
+      { label: "Descargas", href: "/descargas" },
+      { label: "Contacto", href: "/contacto", isContact: true },
     ];
   }
 
