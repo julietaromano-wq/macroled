@@ -14,7 +14,8 @@
    - Conserva ?query y #hash.
    - Sin bucles: el resultado ya es un slug valido y no cambia al reprocesarlo.
    - Sin DOM ni librerias.
-   - Oculta la pagina mientras redirige para no mostrar el 404.
+   - Oculta la pagina y pone "Redirigiendo..." en la pestana mientras redirige,
+     para no mostrar el 404 ni "Not Found".
 */
 (function () {
   var path = window.location.pathname;
@@ -40,6 +41,7 @@
   }
   if (path !== fixed) {
     document.documentElement.style.visibility = "hidden";
+    document.title = "Redirigiendo…";
     window.location.replace(fixed + window.location.search + window.location.hash);
   }
 })();
