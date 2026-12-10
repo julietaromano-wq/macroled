@@ -254,6 +254,7 @@ const MEGAMENU_DATA = [
     },
     layout: "flat",
     items: [
+      { name: "DUBAI", count: "16 Productos", imgs: [`${CDN}/250x250/filters:format(webp)/MACROLED/WEB/DUBAI-S-2CH-B_FRONT.png`, `${CDN}/250x250/filters:format(webp)/MACROLED/WEB/DUBAI-S-2CH-N_FRONT.png`], href: "#", isSmart: true },
       { name: "LIMA", count: "61 Productos", img: "https://s3.coresagroup.com/MACROLED/250/lima.webp", href: "#", isNew: true },
       { name: "ROMA", count: "13 Productos", img: "https://s3.coresagroup.com/MACROLED/250/roma.png", href: "#" },
       { name: "TOKIO", count: "9 Productos", img: "https://s3.coresagroup.com/MACROLED/250/tokio.png", href: "#" },
@@ -369,6 +370,7 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
     "LIMA": "Lima",
     "ROMA": "Roma",
     "TOKIO": "Tokio",
+    "DUBAI": "Dubai",
     "KINETIC": "Kinetic",
     "Faros y Barras": "Faros y barras",
     "Luz guía": "Luz Guía",
@@ -683,7 +685,9 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
       : "";
     return `
       <a class="mm-tile" href="${escapeHtml(href)}" data-mm-count-key="${escapeHtml(href)}"${blankAttrs}>
-        <img class="mm-tile-img" src="${escapeHtml(item.img)}" alt="" loading="lazy" />
+        ${item.imgs && item.imgs.length ? `<span class="mm-tile-img mm-tile-img--duo">${item.imgs.slice(0, 2).map(function (src) {
+          return `<img src="${escapeHtml(src)}" alt="" loading="lazy" />`;
+        }).join("")}</span>` : `<img class="mm-tile-img" src="${escapeHtml(item.img)}" alt="" loading="lazy" />`}
         <div class="mm-tile-text">
           <h4>${escapeHtml(item.name)}</h4>
           <span data-mm-count>${escapeHtml(item.count || "")}</span>

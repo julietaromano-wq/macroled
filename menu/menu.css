@@ -869,6 +869,19 @@ a.mm-group-label:hover {
   display: block;
   max-width: none;
 }
+.mm-tile-img--duo {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+.mm-tile-img--duo img {
+  position: absolute;
+  width: 56%;
+  height: 56%;
+  object-fit: contain;
+}
+.mm-tile-img--duo img:first-child { left: 12%; top: 12%; }
+.mm-tile-img--duo img:last-child { right: 12%; bottom: 12%; }
 .mm-tile-text h4 {
   margin: 0 0 4px;
   font-size: 18px;
