@@ -1667,11 +1667,22 @@
   const DIM_AUTODETECT_PRIORITY = [
     "Potencia",
     "Color del cuerpo",
+    "Puntos",
     "Temperatura del color",
     "Tipo de luz",
     "Ángulo de apertura",
     "Protección IP",
   ];
+
+  /* Texto visible del chip. El valor de la spec ("1", "2", "3") no cambia: solo se
+     muestra como "1 punto" / "2 puntos". data-val sigue llevando el valor crudo. */
+  function chipDisplayValue(key, value) {
+    if (key === "Puntos" && /^\d+$/.test(String(value).trim())) {
+      const n = parseInt(value, 10);
+      return n + (n === 1 ? " punto" : " puntos");
+    }
+    return value;
+  }
 
   const COLOR_SWATCH = {
     blanco: "#f4f4f4",
@@ -3168,6 +3179,7 @@
     entries.forEach((entry) => {
       const isActive = entry.value === activeValue;
       const isUnavailable = !!entry.unavailable && !isActive;
+      const shownText = entry.label || entry.value;
       const inputId = groupName + "--" + slugify(entry.value);
       const swatch = entry.swatch
         ? `<span class="variant-swatch" style="background:${entry.swatch}" aria-hidden="true"></span>`
@@ -3177,7 +3189,7 @@
       html +=
         `<label for="${inputId}" class="${chipClass}"` +
         (isUnavailable
-          ? ` title="${escapeHtml(entry.value)}: no disponible en esta combinación"`
+          ? ` title="${escapeHtml(shownText)}: no disponible en esta combinación"`
           : "") +
         `>` +
         `<input type="radio" class="${radioClass}" id="${inputId}" name="${groupName}"` +
@@ -3186,7 +3198,7 @@
         (isActive ? " checked" : "") +
         `>` +
         swatch +
-        escapeHtml(entry.value) +
+        escapeHtml(shownText) +
         `</label>`;
     });
     return html + "</div></div>";
@@ -3260,6 +3272,7 @@
           "variant-" + slugify(key),
           values.map((value) => ({
             value,
+            label: chipDisplayValue(key, value),
             dim: key,
             swatch: swatchFor(value),
             unavailable:

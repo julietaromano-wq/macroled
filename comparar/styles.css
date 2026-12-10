@@ -24,7 +24,7 @@
     --shadow-sm:0 1px 2px rgba(20,24,33,.05);
     --shadow-md:0 16px 40px rgba(10,14,25,.14);
     --focus-ring:0 0 0 3px rgba(0,189,255,.35);
-    --section-bg:#8ab4c5;
+    --section-bg:var(--tint);
     --ease:cubic-bezier(.22,.61,.36,1);
     --btn-dur:.2s;
     --font:'Noto Sans',sans-serif;
@@ -274,7 +274,7 @@
   .diff-toggle .dt-short{display:none;}
   /* Títulos de grupo: misma barra que .spec-group-head de la ficha */
   .cell.section{
-    grid-column:1/-1;background:var(--section-bg);color:#fff;
+    grid-column:1/-1;background:var(--section-bg);color:var(--tint-text);
     font-size:var(--fs-base);font-weight:600;letter-spacing:0;text-transform:none;
     padding:10px 14px;
     min-height:0;overflow:hidden;
@@ -297,7 +297,7 @@
   }
   .cell.section .section-title svg{display:none;}
   .cell.section .section-title-text{
-    min-width:0;font-size:var(--fs-base);font-weight:600;color:#fff;
+    min-width:0;font-size:var(--fs-base);font-weight:600;color:var(--tint-text);
     text-transform:none;letter-spacing:0;
   }
   .cell.value{font-size:var(--fs-sm);color:var(--ink);font-weight:500;justify-content:center;text-align:center;}
@@ -725,8 +725,8 @@
 
     .cell.section{
       grid-column:1 / -1 !important;
-      background:#8ab4c5 !important;
-      color:#fff !important;
+      background:var(--section-bg) !important;
+      color:var(--tint-text) !important;
       font-size:12.5px !important;
       font-weight:600 !important;
       min-height:0 !important;
@@ -748,7 +748,7 @@
     .cell.section .section-title svg{display:none !important;}
     .cell.section .section-title-text{
       display:inline !important;
-      color:#fff !important;
+      color:var(--tint-text) !important;
       font-size:12.5px !important;
       font-weight:600 !important;
       text-transform:none !important;

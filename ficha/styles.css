@@ -965,18 +965,18 @@ body.assistant-open .ai-launch{
 .spec-group:first-child{border-top:none;}
 .spec-group-head{
   width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:10px 14px;border:none;background:#8ab4c5;cursor:pointer;text-align:left;
+  padding:10px 14px;border:none;background:var(--tint);cursor:pointer;text-align:left;
   transition:background .15s ease;
   min-height:0;
 }
-.spec-group-head:hover{background:#7aa6b8;}
+.spec-group-head:hover{background:#d3e8f8;}
 .sg-title{
   display:inline-flex;align-items:center;gap:0;min-width:0;
 }
 .sg-title svg{display:none;}
-.sg-title-text{font-size:var(--fs-base);font-weight:600;color:#fff;}
+.sg-title-text{font-size:var(--fs-base);font-weight:600;color:var(--tint-text);}
 .sg-toggle{
-  font-size:19px;line-height:1;font-weight:400;color:#fff;
+  font-size:19px;line-height:1;font-weight:400;color:var(--tint-text);
   width:18px;text-align:center;flex:none;
 }
 
