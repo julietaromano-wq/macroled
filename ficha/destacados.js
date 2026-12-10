@@ -263,7 +263,7 @@
       : "";
   }
 
-  function buildSmartBadge(doc) {
+  function buildSmartBadge(doc, compact) {
     const directSmart =
       doc.smart === true ||
       doc.es_smart === true ||
@@ -271,7 +271,7 @@
         /^(si|sí|true|1|smart)$/i.test(String(value || "").trim())
       );
     return directSmart || rawSpecs(doc).some(isSmartSpec)
-      ? '<span class="ml-product-smart-badge" aria-label="Producto Smart"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>SMART</span>'
+      ? '<span class="ml-product-smart-badge' + (compact ? " is-icon" : "") + '" aria-label="Producto Smart"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg><span class="ml-badge-text">SMART</span></span>'
       : "";
   }
 
@@ -298,15 +298,15 @@
         )}" loading="lazy" width="400" height="400">`
       : '<span class="ml-product-card__note">Sin imagen</span>';
     const badgesLeft = buildNuevoBadge(doc);
-    const badgesRight = buildSmartBadge(doc);
+    const badgesRight = buildSmartBadge(doc, true);
     return `<${tag} class="ml-product-card${
       link ? "" : " ml-product-card--disabled"
     }"${link ? ` href="${escapeHTML(link)}"` : ""} data-id="${escapeHTML(
       doc.id || doc.sku || ""
     )}"><div class="media">${
-      badgesLeft ? `<div class="media-badges-left">${badgesLeft}</div>` : ""
-    }${
-      badgesRight ? `<div class="media-badges-right">${badgesRight}</div>` : ""
+      badgesLeft || badgesRight
+        ? `<div class="media-badges-left">${badgesLeft}${badgesRight}</div>`
+        : ""
     }<div class="card-overlays">${buildTempBadge(
       doc
     )}</div><div class="media-frame">${image}</div></div><div class="ml-product-card__title">${escapeHTML(

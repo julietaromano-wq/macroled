@@ -357,7 +357,7 @@
     text-transform:uppercase;
     letter-spacing:.04em;
     line-height:1;
-    background:#ddca97;
+    background:linear-gradient(135deg, #e6d7ae, #d4c18b);
     color:#16294f !important;
     padding:4px 8px;
     border-radius:999px;
@@ -2755,13 +2755,13 @@ body.assistant-open > #aiLaunch.ai-launch{
   bottom:auto !important;
   z-index:3 !important;
   display:inline-flex !important;
-  background:#ddca97 !important;
+  background:linear-gradient(135deg, #e6d7ae, #d4c18b) !important;
   border:0 !important;
   border-radius:999px !important;
   padding:.45rem .7rem !important;
   font-size:.60rem !important;
   font-weight:600 !important;
-  color:var(--dark-blue--700) !important;
+  color:#16294f !important;
   line-height:1 !important;
   letter-spacing:.03em !important;
   align-items:center !important;
@@ -2771,7 +2771,7 @@ body.assistant-open > #aiLaunch.ai-launch{
   overflow:hidden !important;
   text-overflow:ellipsis !important;
   text-transform:uppercase !important;
-  box-shadow:0 3px 10px rgba(201,179,118,.35) !important;
+  box-shadow:none !important;
 }
 #macroled-productos .temp-dots{
   position:absolute !important;
@@ -4849,7 +4849,7 @@ body.assistant-open #macroled-productos .ai-launch{
   display:flex !important;
   flex-direction:row !important;
   align-items:center !important;
-  gap:8px !important;
+  gap:4px !important;
   max-width:calc(100% - 1.2rem) !important;
   pointer-events:none !important;
 }
@@ -4862,6 +4862,16 @@ body.assistant-open #macroled-productos .ai-launch{
   max-width:none !important;
   flex:none !important;
 }
+
+/* Smart junto a Nuevo/Discontinuo: círculo con solo el icono, en desktop y mobile. */
+#macroled-productos .smart-badge.smart-badge--icon,
+#macroled-productos .grid.list .smart-badge.smart-badge--icon{
+  width:var(--chip-h) !important;height:var(--chip-h) !important;
+  padding:0 !important;gap:0 !important;
+  justify-content:center !important;align-items:center !important;
+}
+#macroled-productos .smart-badge--icon .smart-text{display:none !important;}
+#macroled-productos .smart-badge--icon svg{width:11px !important;height:11px !important;}
 
 /* Mobile: el gap entre chips baja a 4px. */
 @media (max-width:640px){

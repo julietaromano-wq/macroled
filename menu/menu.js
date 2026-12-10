@@ -254,7 +254,7 @@ const MEGAMENU_DATA = [
     },
     layout: "flat",
     items: [
-      { name: "DUBAI", count: "16 Productos", imgs: [`${CDN}/250x250/filters:format(webp)/MACROLED/WEB/DUBAI-S-2CH-B_FRONT.png`, `${CDN}/250x250/filters:format(webp)/MACROLED/WEB/DUBAI-S-2CH-N_FRONT.png`], href: "#", isSmart: true },
+      { name: "DUBAI", count: "16 Productos", imgs: [`${CDN}/250x250/filters:format(webp)/MACROLED/WEB/DUBAI-S-2CH-B_FRONT.png`, `${CDN}/250x250/filters:format(webp)/MACROLED/WEB/DUBAI-S-2CH-N_FRONT.png`], href: "#", isNew: true, isSmart: true },
       { name: "LIMA", count: "61 Productos", img: "https://s3.coresagroup.com/MACROLED/250/lima.webp", href: "#", isNew: true },
       { name: "ROMA", count: "13 Productos", img: "https://s3.coresagroup.com/MACROLED/250/roma.png", href: "#" },
       { name: "TOKIO", count: "9 Productos", img: "https://s3.coresagroup.com/MACROLED/250/tokio.png", href: "#" },
@@ -678,6 +678,15 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
     return '<svg xmlns="http://www.w3.org/2000/svg" height="10" viewBox="0 -960 960 960" width="14" fill="currentColor" aria-hidden="true"><path d="m321-80-71-71 329-329-329-329 71-71 400 400L321-80Z"/></svg>';
   }
 
+  // Cuando conviven Nuevo + Smart, Smart se abrevia a solo el icono.
+  var SMART_ICON_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>';
+  function smartBadge(item) {
+    if (!item.isSmart) return "";
+    return item.isNew
+      ? '<span class="mm-tab-smart mm-tab-smart--icon" title="Smart" aria-label="Smart">' + SMART_ICON_SVG + '</span>'
+      : '<span class="mm-tab-smart">Smart</span>';
+  }
+
   function renderTile(item) {
     var href = item.href && item.href !== "#" ? item.href : "#";
     var blankAttrs = item.targetBlank
@@ -695,7 +704,7 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
         ${item.isNew || item.isSmart ? `
         <span class="mm-tile-badges">
           ${item.isNew ? `<span class="mm-tab-new">Nuevo</span>` : ""}
-          ${item.isSmart ? `<span class="mm-tab-smart">Smart</span>` : ""}
+          ${smartBadge(item)}
         </span>` : ""}
       </a>
     `;
@@ -1371,7 +1380,7 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
   function badgesHtml(item) {
     var html = "";
     if (item.isNew) html += '<span class="mm-tab-new">Nuevo</span>';
-    if (item.isSmart) html += '<span class="mm-tab-smart">Smart</span>';
+    html += smartBadge(item);
     return html;
   }
 

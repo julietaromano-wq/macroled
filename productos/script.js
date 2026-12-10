@@ -2047,9 +2047,9 @@ function buildDiscontinuoBadge(doc){
 }
 
 // Tag "SMART" arriba a la derecha cuando el campo smart es Sí/Si
-function buildSmartBadge(doc){
+function buildSmartBadge(doc, compact){
   if(!isProductSmart(doc)) return "";
-  return `<span class="smart-badge" aria-label="Producto Smart">${ICON_WIFI}<span class="smart-text">SMART</span></span>`;
+  return `<span class="smart-badge${compact?" smart-badge--icon":""}" aria-label="Producto Smart">${ICON_WIFI}<span class="smart-text">SMART</span></span>`;
 }
 
 // Lista blanca de colores de luz. Cualquier otro valor del facet se excluye.
@@ -2432,10 +2432,12 @@ function cardTemplate(doc){
   // Dos chips juntos (ej. Discontinuo + Smart): ambos a la izquierda, en fila con 8px de gap,
   // primero Smart y después Nuevo/Discontinuo.
   const stateBadge = buildDiscontinuoBadge(doc) || buildNuevoBadge(doc);
-  const smartBadge = buildSmartBadge(doc);
-  const badgesHtml = (stateBadge && smartBadge)
-    ? `<div class="media-badges-row">${smartBadge}${stateBadge}</div>`
-    : `${stateBadge}<div class="media-badges-left">${smartBadge}</div>`;
+  // Siempre arriba a la izquierda, en fila: primero Nuevo/Discontinuo y después Smart.
+  // Si conviven, Smart se abrevia a un círculo con solo el icono.
+  const smartBadge = buildSmartBadge(doc, !!stateBadge);
+  const badgesHtml = (stateBadge || smartBadge)
+    ? `<div class="media-badges-row">${stateBadge}${smartBadge}</div>`
+    : "";
 
   const cardTag = productHref ? "a" : "div";
   return `

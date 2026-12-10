@@ -324,15 +324,14 @@
     return v==="si"||v==="true"||v==="1"||v==="yes"||v==="smart";
   };
   const isProductSmart=doc=>[doc.smart,doc.es_smart,doc.attr_2,doc.attr2].some(isSmartYesValue);
-  function buildSmartBadge(doc){
-    return isProductSmart(doc)?`<span class="smart-badge" aria-label="Producto Smart">${ICON_WIFI}<span class="smart-text">SMART</span></span>`:"";
+  function buildSmartBadge(doc,compact){
+    return isProductSmart(doc)?`<span class="smart-badge${compact?" smart-badge--icon":""}" aria-label="Producto Smart">${ICON_WIFI}<span class="smart-text">SMART</span></span>`:"";
   }
   /* Un chip: Nuevo/Discontinuo arriba a la izquierda y Smart arriba a la derecha.
      Dos chips: ambos a la izquierda en fila (.media-badges-row), primero Smart. */
   function buildMediaBadges(doc){
-    const state=buildDiscontinuoBadge(doc)||buildNuevoBadge(doc),smart=buildSmartBadge(doc);
-    if(state&&smart) return `<div class="media-badges-row">${smart}${state}</div>`;
-    return `${state}${smart?`<div class="media-badges-left">${smart}</div>`:""}`;
+    const state=buildDiscontinuoBadge(doc)||buildNuevoBadge(doc),smart=buildSmartBadge(doc,!!state);
+    return state||smart?`<div class="media-badges-row">${state}${smart}</div>`:"";
   }
   const filterValue=value=>String(value??"").replace(/`/g,"\\`");
   const shuffled=items=>{const copy=[...items];for(let index=copy.length-1;index>0;index--){const swap=Math.floor(Math.random()*(index+1));[copy[index],copy[swap]]=[copy[swap],copy[index]]}return copy};

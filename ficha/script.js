@@ -3491,7 +3491,11 @@
       stageBadge.hidden = !(isDiscontinuo || isNuevo);
     }
     const smartBadgeEl = document.getElementById("smart-badge");
-    if (smartBadgeEl) smartBadgeEl.hidden = !isSmart;
+    if (smartBadgeEl) {
+      smartBadgeEl.hidden = !isSmart;
+      // Con Nuevo/Discontinuo al lado, Smart se abrevia a un círculo con el icono.
+      smartBadgeEl.classList.toggle("is-icon", isSmart && (isDiscontinuo || isNuevo));
+    }
     const stageBadges = document.getElementById("stageBadges");
     if (stageBadges) stageBadges.hidden = !(isSmart || isDiscontinuo || isNuevo);
 
