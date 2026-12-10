@@ -298,6 +298,9 @@ main{padding:calc(26px + clamp(12px,2vw,24px)) clamp(12px,2vw,24px) 0;}
 }
 .smart-badge.is-icon .ml-badge-text,
 .ml-product-smart-badge.is-icon .ml-badge-text{display:none;}
+/* Respaldo para el HTML de Webflow sin los cambios: Nuevo siempre primero y texto oculto (font-size:0). */
+.stage-badges .stage-badge{order:-1;}
+.stage-badges .smart-badge.is-icon{font-size:0;}
 .stage-actions{
   position:absolute;top:16px;right:16px;z-index:3;
   display:flex;align-items:center;gap:8px;
