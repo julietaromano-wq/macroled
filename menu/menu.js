@@ -1092,9 +1092,9 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
   // Same policy in both entry points: literal SKU prefixes, tolerant product text.
   function searchMatchOptions(isSku){
     return {
-      query_by: isSku ? "sku" : "nombre_typesense,descripcion,terminos_alt",
-      query_by_weights: isSku ? "1" : "4,2,1",
-      num_typos: isSku ? "0" : "2,1,2",
+      query_by: isSku ? "sku" : "nombre_typesense,nombre,descripcion,terminos_alt",
+      query_by_weights: isSku ? "1" : "4,4,2,1",
+      num_typos: isSku ? "0" : "2,2,1,2",
       prefix: "true",
       drop_tokens_threshold: isSku ? "0" : "1",
       typo_tokens_threshold: "1",
@@ -1102,6 +1102,29 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
       enable_typos_for_numerical_tokens: "false",
       enable_typos_for_alpha_numerical_tokens: "false"
     };
+  }
+
+  
+  // Consultas tipo "1 punto y 1 toma": quita conectores y signos, unifica sinonimos
+  // y detecta busquedas de interruptores para mostrar primero los armados.
+    var SEARCH_STOPWORDS = new Set(["y","e","con","mas","de","del","la","el","un","una","para","en","por"]);
+    var SEARCH_SYNONYMS = { tomacorriente: "toma", tomacorrientes: "toma", enchufe: "toma", enchufes: "toma", apagador: "interruptor", apagadores: "interruptor" };
+  function normalizeSearchQuery(query){
+    const raw = String(query || "").trim();
+    const tokens = raw.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[+&,;/]+/g, " ").split(/\s+/).filter(Boolean);
+    const kept = tokens.filter(t => !SEARCH_STOPWORDS.has(t)).map(t => SEARCH_SYNONYMS[t] || t);
+    return kept.length ? kept.join(" ") : raw;
+  }
+  // Reglas de intencion: si la consulta coincide, los productos que cumplen boost
+  // (expresion _eval de Typesense) van primero; el resto sigue por relevancia.
+  var SEARCH_INTENT_RULES = [
+    { match: /\b(puntos?|tomas?|interruptor(es)?|dimmer|usb)\b/, boost: "familia:=Armadas" }
+  ];
+  function searchIntentBoost(query){
+    var q = normalizeSearchQuery(query);
+    var rule = SEARCH_INTENT_RULES.filter(function (r) { return r.match.test(q); })[0];
+    return rule ? "_eval(" + rule.boost + "):desc," : "";
   }
 
   function searchRelaxedHits(tsClient, query) {
@@ -1112,9 +1135,9 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
     return skuProbe.then(function (probe) {
       var isSku = Number(probe.found) > 0;
       return documents.search(Object.assign({
-        q: query,
+        q: isSku ? query : normalizeSearchQuery(query),
         filter_by: TS_FILTER + (isSku ? "" : " && es_principal:true"),
-        sort_by: "_text_match:desc,orden:asc",
+        sort_by: (isSku ? "" : searchIntentBoost(query)) + "_text_match:desc,orden:asc",
         per_page: 5
       }, searchMatchOptions(isSku)));
     });
