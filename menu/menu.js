@@ -1681,7 +1681,7 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
           "</button>" +
           (node.viewAllHref
             ? '<a href="' + esc(node.viewAllHref) + '" class="view-all-inline">' + esc(node.viewAllLabel || "Ver todo") +
-              '<svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M647-440H160v-80h487L423-744l57-56 320 320-320 320-57-56 224-224Z"/></svg></a>'
+              '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>'
             : "") +
         "</div>"
       )) +
@@ -1703,7 +1703,7 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
             return '<li class="mm-mobile-contact"><a class="mm-contact" href="' + esc(item.href || "#") + '">' + esc(item.label) + "</a></li>";
           }
           if (item.children) {
-            return "<li><button type=\"button\" data-action=\"forward\" data-idx=\"" + i + "\">" + label + '<span class="chevron"></span></button></li>';
+            return "<li><button type=\"button\" data-action=\"forward\" data-idx=\"" + i + "\">" + label + '<span class="chevron"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 18l6-6-6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></li>';
           }
           var blank = item.targetBlank ? ' target="_blank" rel="noopener noreferrer"' : "";
           return "<li><a" + (thumb ? ' class="has-thumb"' : "") + " href=\"" + esc(item.href || "#") + "\"" + blank + ">" + label + "</a></li>";

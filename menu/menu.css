@@ -1242,7 +1242,7 @@ a.mm-group-label:hover {
   text-decoration: none; flex-shrink: 0; padding: 4px 0 4px 12px; white-space: nowrap;
 }
 #mm-mobile .view-all-inline svg { width: 15px; height: 15px; }
-#mm-mobile .menu-list { list-style: none; padding-top: 40px; }
+#mm-mobile .menu-list { list-style: none; }
 #mm-mobile .menu-list li { border-bottom: 1px solid #ececef; }
 #mm-mobile .menu-list li.mm-mobile-group-label {
   border-bottom: none;
@@ -1252,7 +1252,7 @@ a.mm-group-label:hover {
   letter-spacing: .02em;
   color: #0086b5;
 }
-#mm-mobile .menu-list li.mm-mobile-group-label:first-child { padding-top: 0; }
+#mm-mobile .menu-list li.mm-mobile-group-label:first-child { padding-top: 18px; }
 #mm-mobile .menu-list li.mm-mobile-group-label a {
   display: inline-flex;
   align-items: center;
@@ -1315,10 +1315,10 @@ a.mm-group-label:hover {
 #mm-mobile .mm-m-thumb--duo img:first-child { left: 6%; top: 6%; }
 #mm-mobile .mm-m-thumb--duo img:last-child { right: 6%; bottom: 6%; }
 #mm-mobile .menu-list .chevron {
-  width: 9px; height: 9px;
-  border-right: 2px solid #8a94a0; border-bottom: 2px solid #8a94a0;
-  transform: rotate(-45deg); flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; color: #8a94a0; flex-shrink: 0;
 }
+#mm-mobile .menu-list .chevron svg { width: 18px; height: 18px; display: block; }
 }
 
 #macroled-menu,
