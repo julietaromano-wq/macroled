@@ -2495,200 +2495,16 @@
     }
   }
 
-  function drawTrackedText(doc, text, rightX, baseline, gap) {
-    const chars = Array.from(text);
-    const widths = chars.map((ch) => doc.getTextWidth(ch));
-    let total = 0;
-    widths.forEach((w, i) => {
-      total += w + (i ? gap : 0);
-    });
-    let x = rightX - total;
-    chars.forEach((ch, i) => {
-      doc.text(ch, x, baseline);
-      x += widths[i] + gap;
-    });
-  }
-
-  /* En el teléfono la ficha es una hoja angosta, de una columna, para leerse
-     con el visor del celular. El escritorio sigue en A4. */
-  function renderMobileTechnicalSheet(doc, data, image, coresaLogo, macroledLogoBlack) {
-    const pageW = doc.internal.pageSize.getWidth();
-    const margin = 8;
-    const contentW = pageW - margin * 2;
-    const ink = [32, 32, 32];
-    const muted = [138, 138, 138];
-    let y = 9;
-
-    function rule(color) {
-      doc.setDrawColor(color[0], color[1], color[2]);
-      doc.setLineWidth(0.2);
-      doc.line(margin, y, margin + contentW, y);
-    }
-
-    const logoW = 34;
-    const logoH = macroledLogoHeight(logoW);
-    const drewLogo = drawPdfLogo(doc, macroledLogoBlack, margin, y, logoW);
-    let brandX = margin;
-    if (!drewLogo) {
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(13);
-      doc.setTextColor(ink[0], ink[1], ink[2]);
-      doc.text("MACROLED", margin, y + 4.2);
-      brandX = margin + doc.getTextWidth("MACROLED") + 1.8;
-    } else {
-      brandX = margin + logoW + 2.2;
-    }
-    const showArq = /\bARQ\b/i.test([data.family, data.line, data.eyebrow, data.name].filter(Boolean).join(" "));
-    if (showArq) {
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(11);
-      doc.setTextColor(ink[0], ink[1], ink[2]);
-      doc.text("ARQ", brandX, y + logoH - 0.35);
-    }
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7);
-    doc.setTextColor(muted[0], muted[1], muted[2]);
-    drawTrackedText(doc, "FICHA TÉCNICA", margin + contentW, y + logoH - 0.45, 0.38);
-    y += Math.max(logoH, 5) + 3.4;
-    rule([226, 226, 226]);
-    y += 7.2;
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(16);
-    doc.setTextColor(ink[0], ink[1], ink[2]);
-    const nameLines = doc.splitTextToSize(pdfSafe(data.name || data.line || "Producto"), contentW).slice(0, 3);
-    doc.text(nameLines, margin, y);
-    y += nameLines.length * 6.2 + 1.6;
-    if (data.sku) {
-      doc.setFontSize(8);
-      doc.setTextColor(muted[0], muted[1], muted[2]);
-      doc.text(pdfSafe(data.sku), margin, y);
-      y += 5.2;
-    }
-    y += 3.2;
-
-    if (image) {
-      const boxH = contentW * 0.92;
-      doc.setFillColor(236, 236, 236);
-      doc.rect(margin, y, contentW, boxH, "F");
-      placePdfImage(doc, image, margin, y, contentW, boxH);
-      y += boxH + 6.5;
-      rule([226, 226, 226]);
-      y += 7;
-    }
-
-    function section(title, rows) {
-      if (!rows || !rows.length) return;
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(11);
-      doc.setTextColor(ink[0], ink[1], ink[2]);
-      const titleLines = doc.splitTextToSize(pdfSafe(title), contentW);
-      doc.text(titleLines, margin, y);
-      y += titleLines.length * 4.6 + 1.8;
-      rule([210, 210, 210]);
-      y += 3.4;
-      rows.forEach((row) => {
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(8.5);
-        const valueMax = contentW * 0.54;
-        const labelMax = contentW - valueMax - 3;
-        const rawVal = String(row.val || "");
-        const shownVal = row.url && (/^https?:\/\//i.test(rawVal) || rawVal.length > 32) ? "Abrir" : rawVal;
-        const labelLines = doc.splitTextToSize(pdfSafe(row.key), labelMax);
-        const valueLines = doc.splitTextToSize(pdfSafe(shownVal), valueMax);
-        const rowH = Math.max(labelLines.length, valueLines.length) * 3.7 + 2.2;
-        doc.setTextColor(110, 110, 110);
-        doc.text(labelLines, margin, y + 3.2);
-        doc.setTextColor(ink[0], ink[1], ink[2]);
-        doc.text(valueLines, margin + contentW, y + 3.2, { align: "right" });
-        if (row.url) {
-          const valueW = Math.max.apply(null, valueLines.map((line) => doc.getTextWidth(line)).concat(8));
-          doc.link(margin + contentW - valueW, y + 0.6, valueW, Math.max(4, rowH - 1.2), { url: row.url });
-        }
-        y += rowH;
-        doc.setDrawColor(236, 236, 236);
-        doc.setLineWidth(0.15);
-        doc.line(margin, y, margin + contentW, y);
-        y += 1.5;
-      });
-      y += 4.5;
-    }
-
-    data.groups.forEach((group) => section(group.title, group.rows));
-    const commercial = (data.commercial || []).filter((row) => row.key !== "SKU");
-    section("Información comercial", commercial);
-    section("Enlaces", data.links);
-
-    y += 1;
-    rule([220, 220, 220]);
-    y += 5;
-    const qrSize = 16;
-    const footTop = y;
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7);
-    doc.setTextColor(muted[0], muted[1], muted[2]);
-    doc.text("Una marca de:", margin, y + 2.4);
-    if (coresaLogo) {
-      const logoFootW = 18;
-      const logoFootH = logoFootW * (coresaLogo.h / coresaLogo.w);
-      try {
-        doc.addImage(coresaLogo.data, "PNG", margin, y + 3.4, logoFootW, logoFootH);
-        doc.link(margin, y + 3.4, logoFootW, logoFootH, { url: CORESA_WEB_URL });
-      } catch (e) {
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(8);
-        doc.setTextColor(ink[0], ink[1], ink[2]);
-        doc.textWithLink("CORESA", margin, y + 7, { url: CORESA_WEB_URL });
-      }
-    }
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
-    doc.setTextColor(ink[0], ink[1], ink[2]);
-    doc.textWithLink("Contacto", margin, y + 14, { url: PDF_CONTACTO_URL });
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.5);
-    doc.setTextColor(muted[0], muted[1], muted[2]);
-    doc.textWithLink("macroled.com.ar/contacto", margin, y + 18, { url: PDF_CONTACTO_URL });
-    try {
-      drawPdfQr(doc, data.webUrl, margin + contentW - qrSize, footTop, qrSize);
-    } catch (e) {
-      /* Sin QR la ficha igual se ve. */
-    }
-    y = footTop + 22;
-    return y;
-  }
-
-  function buildMobileTechnicalPdf(JsPDF, data, image, coresaLogo, macroledLogoBlack) {
-    const pageW = 104;
-    const probe = new JsPDF({ unit: "mm", format: [pageW, 200], compress: true });
-    const needed = renderMobileTechnicalSheet(probe, data, image, coresaLogo, macroledLogoBlack) + 8;
-    const doc = new JsPDF({ unit: "mm", format: [pageW, Math.max(150, needed)], compress: true });
-    renderMobileTechnicalSheet(doc, data, image, coresaLogo, macroledLogoBlack);
-    return doc;
-  }
-
   async function buildTechnicalSheet(options) {
     const data = collectSheetData();
-    const mobile = !!(options && options.mobile);
-    const assets = [
+    const [JsPDF, image, coresaLogo, macroledLogoWhite, macroledLogoCyan] = await Promise.all([
       loadJsPdf(),
       loadPdfImage(data.imageUrl),
       loadSvgImage(CORESA_LOGO_URL),
       macroledLogoImage("#ffffff", "#00b1eb"),
       macroledLogoImage("#00b1eb", "#ffffff"),
       loadQrLib().catch(() => null),
-    ];
-    if (mobile) assets.push(macroledLogoImage("#141414"));
-    const [JsPDF, image, coresaLogo, macroledLogoWhite, macroledLogoCyan, , macroledLogoBlack] = await Promise.all(assets);
-    if (mobile) {
-      const doc = buildMobileTechnicalPdf(JsPDF, data, image, coresaLogo, macroledLogoBlack);
-      const fileName = pdfFileName(data.sku, "ficha");
-      doc.setProperties({
-        title: fileName.replace(/\.pdf$/i, ""),
-        creator: "MACROLED",
-      });
-      return { blob: doc.output("blob"), fileName: fileName };
-    }
+    ]);
     const doc = new JsPDF({ unit: "mm", format: "a4" });
     const pageW = doc.internal.pageSize.getWidth();
     const pageH = doc.internal.pageSize.getHeight();
@@ -2904,6 +2720,9 @@
       title: fileName.replace(/\.pdf$/i, ""),
       creator: "MACROLED",
     });
+    if (options && options.fitWidth) {
+      try { doc.setDisplayMode("fullwidth", "continuous"); } catch (e) {}
+    }
     return { blob: doc.output("blob"), fileName: fileName };
   }
 
@@ -5101,13 +4920,29 @@
     await downloadWarrantySheet(null);
   }
 
+  function prefersMobileSheet() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("mobile") === "1") return true;
+      const width = window.innerWidth || 0;
+      if (width && width <= 820) return true;
+      if (window.matchMedia && window.matchMedia("(max-width: 820px)").matches) return true;
+    } catch (e) {}
+    return false;
+  }
+
   async function viewGeneratedSheet(sku) {
     const doc = await loadSheetDoc(sku);
     prepareSheetFromDoc(doc);
-    const mobile = !!(window.matchMedia && window.matchMedia("(max-width: 760px)").matches);
-    const built = await buildTechnicalSheet({ mobile: mobile });
+    const mobile = prefersMobileSheet();
+    const built = await buildTechnicalSheet(mobile ? { fitWidth: true } : undefined);
     const file = new File([built.blob], built.fileName, { type: "application/pdf" });
-    return URL.createObjectURL(file);
+    const url = URL.createObjectURL(file);
+    if (!mobile) return url;
+    /* El visor del celular muestra la hoja completa y la barra de descargar y compartir.
+       Dentro de un iframe esa barra no aparece y la hoja se corta. */
+    window.location.replace(url);
+    return new Promise(function () {});
   }
 
   window.MacroledSheet = { download: downloadGeneratedSheet, view: viewGeneratedSheet };
