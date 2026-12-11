@@ -338,12 +338,17 @@ const DUBAI_BANNER = {
   video: "https://s3.coresagroup.com/MACROLED/video/productos/DUBAI.mp4",
   poster: `${CDN_HOST}/fit-in/1600x500/filters:format(webp)/MACROLED/WEB/DUBAI-S-2CH-B_FRONT.png`,
 };
+const PANEL_CCT_BANNER = {
+  video: "https://s3.coresagroup.com/MACROLED/video/productos/PANELCCT.mp4",
+  poster: `${CDN_HOST}/fit-in/1600x500/filters:format(webp)/MACROLED/WEB/GRAN-FORMATO-P40.webp`,
+};
 const FAMILIA_BANNERS = {
   "Dubai": DUBAI_BANNER,
 };
 const SUBFAMILIA_BANNERS = {
   "Highbay PRO 2026": HIGHBAY_PRO_BANNER,
   "HIGHBAY PRO 2026": HIGHBAY_PRO_BANNER,
+  "6 a 36 Backlight CCT": PANEL_CCT_BANNER,
 };
 /* Banners que sólo deben aparecer con macrofamilia + familia + subfamilia
    exactas a la vez (para subfamilias con nombre genérico, como "Standard",
@@ -536,6 +541,10 @@ function renderCategoryBanner(){
   }
   if(normalizeBannerKey(activeFamilia) === "dubai" || normalizeBannerKey(activeMacro) === "interruptores y tomas"){
     prefetchBannerVideo(DUBAI_BANNER.video);
+  }
+  if(activeSubfamilias.some(name => normalizeBannerKey(name) === "6 a 36 backlight cct") ||
+     (normalizeBannerKey(activeMacro) === "luminarias interior" && normalizeBannerKey(activeFamilia) === "paneles")){
+    prefetchBannerVideo(PANEL_CCT_BANNER.video);
   }
   COMBO_BANNERS.forEach(c => {
     if(!c.data || !c.data.video) return;
