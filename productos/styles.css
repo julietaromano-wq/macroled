@@ -679,10 +679,10 @@
     font-size:11px;font-weight:500;line-height:1.2;
   }
   .sort-option{
-    width:100%;border:0;background:transparent;color:var(--ink);border-radius:7px;
-    padding:7px 12px;text-align:left;font:inherit;font-size:13px;font-weight:400;cursor:pointer;
+    width:100%;border:0;background:transparent;color:var(--ink-soft);border-radius:7px;
+    padding:7px 12px;text-align:left;font:inherit;font-size:14px;font-weight:500;cursor:pointer;
     display:flex;align-items:center;justify-content:space-between;gap:12px;
-    transition:background-color .12s,font-weight .12s;
+    transition:background-color .12s,color .12s;
   }
   .sort-option::after{
     content:"";width:14px;height:11px;flex:none;opacity:0;
@@ -694,8 +694,10 @@
   .sort-option:hover,.sort-option:focus-visible{
     background:#f5f5f5;color:var(--ink);font-weight:600;outline:none;
   }
-  .sort-option.active{font-weight:400;}
-  .sort-option.active:hover,.sort-option.active:focus-visible{font-weight:600;}
+  .sort-option:hover,.sort-option:focus-visible{background:rgb(227,242,253);color:rgb(0,110,165);font-weight:500;}
+  .sort-option.active,.sort-option.active:hover,.sort-option.active:focus-visible{color:rgb(0,110,165);font-weight:600;}
+  .sort-option.active{background:transparent;}
+  .sort-option.active:hover,.sort-option.active:focus-visible{background:rgb(227,242,253);}
   .sort-option.active::after{opacity:1;}
   select.sort-native{
     position:absolute !important;width:1px !important;height:1px !important;
@@ -4400,8 +4402,11 @@ body.assistant-open > #aiLaunch.ai-launch{
 #macroled-productos .catalog-controls-main .sort-trigger:hover .sort-current,
 #macroled-productos .catalog-controls-main .sort-trigger:focus-visible .sort-current,
 #macroled-productos .catalog-controls-main .sort-trigger:hover svg,
-#macroled-productos .catalog-controls-main .sort-trigger:focus-visible svg{
-  color:#16294f !important;
+#macroled-productos .catalog-controls-main .sort-trigger:focus-visible svg,
+#macroled-productos .catalog-controls-main .sort-dropdown.open .sort-trigger,
+#macroled-productos .catalog-controls-main .sort-dropdown.open .sort-current,
+#macroled-productos .catalog-controls-main .sort-dropdown.open .sort-trigger svg{
+  color:rgb(0,110,165) !important;
 }
 #macroled-productos .facet-row.is-muted,
 #macroled-productos .fmn-option-row.is-muted{

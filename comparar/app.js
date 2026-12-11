@@ -540,13 +540,11 @@ function focusAnglePickerHtml(p){
   }else{
     return "";
   }
-  const opts = angles.map(angle =>
-    `<option value="${escAttr(angle)}"${angle === current ? " selected" : ""}>${escAttr(angle)}</option>`
-  ).join("");
-  return `<label class="pvariant pvariant-focus">
+  const options = angles.map(angle => ({ value: angle, label: angle }));
+  return `<div class="pvariant pvariant-focus">
     <span class="pvariant-label">Ángulo</span>
-    <select data-focus-angle data-entry="${escAttr(p.entryId || p.principalSku)}" data-principal="${escAttr(p.principalSku)}" aria-label="Elegir ángulo">${opts}</select>
-  </label>`;
+    ${customSelectHtml(`data-focus-angle data-entry="${escAttr(p.entryId || p.principalSku)}" data-principal="${escAttr(p.principalSku)}"`, options, current, "Elegir ángulo")}
+  </div>`;
 }
 
 function resolvedKelvin(doc, docs){
@@ -584,7 +582,18 @@ function variantOptionLabel(doc){
   return "";
 }
 
+function puntosFromDoc(doc){
+  const raw = docText(doc, ["puntos"]);
+  const m = String(raw || "").match(/\d+/);
+  return m ? parseInt(m[0], 10) : 0;
+}
+
+function puntosLabel(n){
+  return n ? `${n} ${n === 1 ? "punto" : "puntos"}` : "";
+}
+
 function axisValue(doc, axis){
+  if(axis === "puntos") return String(puntosFromDoc(doc) || "");
   if(axis === "color") return colorFromDoc(doc);
   if(axis === "potencia"){
     const pot = potenciaFromDoc(doc);
@@ -604,6 +613,7 @@ function detectVariantAxes(docs){
   const list = docs || [];
   const axes = [];
   if(valuesDiffer(list, colorFromDoc)) axes.push("color");
+  if(valuesDiffer(list, puntosFromDoc)) axes.push("puntos");
   if(valuesDiffer(list, d => { const p = potenciaFromDoc(d); return p ? p.key : ""; })) axes.push("potencia");
   if(valuesDiffer(list, d => tempAxisKey(d, list))) axes.push("temp");
   if(valuesDiffer(list, anguloFromDoc)) axes.push("angulo");
@@ -614,6 +624,7 @@ function detectVariantAxes(docs){
 
 function axisTitle(axis){
   if(axis === "color") return "Color";
+  if(axis === "puntos") return "Puntos";
   if(axis === "potencia") return "Potencia";
   if(axis === "temp") return "Temperatura";
   if(axis === "angulo") return "Ángulo";
@@ -633,6 +644,7 @@ function tempChipMeta(value){
 function variantFriendlyLabel(doc, axes, docs){
   const bits = (axes || []).map(axis => {
     if(axis === "color") return colorLabel(colorFromDoc(doc));
+    if(axis === "puntos") return puntosLabel(puntosFromDoc(doc));
     if(axis === "potencia"){
       const pot = potenciaFromDoc(doc);
       return pot ? pot.label : "";
@@ -654,6 +666,16 @@ function variantFriendlyLabel(doc, axes, docs){
 
 function sortVariantDocs(docs, axes){
   return [...(docs || [])].sort((a, b) => {
+    if((axes || []).includes("color")){
+      const ca = colorLabel(colorFromDoc(a));
+      const cb = colorLabel(colorFromDoc(b));
+      if(ca !== cb) return ca.localeCompare(cb, "es");
+    }
+    if((axes || []).includes("puntos")){
+      const pa = puntosFromDoc(a);
+      const pb = puntosFromDoc(b);
+      if(pa !== pb) return pa - pb;
+    }
     if((axes || []).includes("potencia")){
       const wa = (potenciaFromDoc(a) || {}).watts || 0;
       const wb = (potenciaFromDoc(b) || {}).watts || 0;
@@ -805,21 +827,58 @@ function uniqueLabeledDocs(docs, axes, preferredSku){
   return [...byLabel.values()];
 }
 
+const PDD_CHEVRON = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+// Selector propio: conserva un <select> oculto (fuente del valor y de los eventos change) y dibuja el menu.
+function customSelectHtml(selectAttrs, options, selectedValue, ariaLabel){
+  const selected = options.find(o => o.value === selectedValue) || options[0] || { value: "", label: "" };
+  const native = options.map(o =>
+    `<option value="${escAttr(o.value)}"${o.value === selected.value ? " selected" : ""}>${escAttr(o.label)}</option>`
+  ).join("");
+  const items = options.map(o =>
+    `<button type="button" class="pdd-option${o.value === selected.value ? " active" : ""}" role="option" aria-selected="${o.value === selected.value}" data-value="${escAttr(o.value)}">${escAttr(o.label)}</button>`
+  ).join("");
+  return `<div class="pdd">
+    <select class="pdd-native" tabindex="-1" aria-hidden="true" ${selectAttrs}>${native}</select>
+    <button type="button" class="pdd-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="${escAttr(ariaLabel)}"><span class="pdd-current">${escAttr(selected.label)}</span>${PDD_CHEVRON}</button>
+    <div class="pdd-menu" role="listbox" hidden>${items}</div>
+  </div>`;
+}
+
 function variantPickerHtml(p){
   if(!p.variants || p.variants.length < 2) return "";
   const docs = p.variants.map(v => v.doc);
   const axes = (p.axes && p.axes.length) ? p.axes : detectVariantAxes(docs);
   const ordered = sortVariantDocs(docs, axes);
   const title = pickerTitle();
-  const opts = ordered.map(doc => {
-    const label = variantFriendlyLabel(doc, axes, docs);
-    // el valor es la clave del documento (no el SKU): 500W y 750W comparten SKU
-    return `<option value="${escAttr(docKey(doc))}"${docKey(doc) === productDocKey(p) ? " selected" : ""}>${escAttr(label)}</option>`;
-  }).join("");
-  return `<label class="pvariant">
+  // Tomas (Color + Puntos): un selector por dimension en lugar de uno combinado.
+  if(axes.length >= 2 && axes.every(a => a === "color" || a === "puntos")){
+    const currentDoc = (p.variants.find(v => v.key === productDocKey(p)) || {}).doc || ordered[0];
+    return axes.map(axis => {
+      const others = axes.filter(a => a !== axis);
+      const seen = new Map();
+      ordered.forEach(doc => {
+        const val = axisValue(doc, axis);
+        if(!val || seen.has(val)) return;
+        // misma combinacion con el resto de las dimensiones si existe; si no, el primer documento con ese valor
+        const match = ordered.find(d => axisValue(d, axis) === val && others.every(o => axisValue(d, o) === axisValue(currentDoc, o)))
+          || doc;
+        seen.set(val, { value: docKey(match), label: axis === "puntos" ? puntosLabel(parseInt(val, 10)) : colorLabel(val), raw: val });
+      });
+      const options = [...seen.values()];
+      const mine = options.find(o => o.raw === axisValue(currentDoc, axis));
+      return `<div class="pvariant">
+    <span class="pvariant-label">${escAttr(axisTitle(axis))}</span>
+    ${customSelectHtml(`data-entry="${escAttr(p.entryId || p.principalSku)}" data-principal="${escAttr(p.principalSku)}"`, options, mine ? mine.value : productDocKey(p), "Elegir " + axisTitle(axis))}
+  </div>`;
+    }).join("");
+  }
+  // el valor es la clave del documento (no el SKU): 500W y 750W comparten SKU
+  const options = ordered.map(doc => ({ value: docKey(doc), label: variantFriendlyLabel(doc, axes, docs) }));
+  return `<div class="pvariant">
     <span class="pvariant-label">${escAttr(title)}</span>
-    <select data-entry="${escAttr(p.entryId || p.principalSku)}" data-principal="${escAttr(p.principalSku)}" aria-label="${escAttr("Elegir " + title)}">${opts}</select>
-  </label>`;
+    ${customSelectHtml(`data-entry="${escAttr(p.entryId || p.principalSku)}" data-principal="${escAttr(p.principalSku)}"`, options, productDocKey(p), "Elegir " + title)}
+  </div>`;
 }
 
 async function fetchDocsBySkus(skus){
@@ -1274,6 +1333,37 @@ function render(){
       render();
     });
   });
+  grid.querySelectorAll(".pdd").forEach(dd => {
+    const trigger = dd.querySelector(".pdd-trigger");
+    const menu = dd.querySelector(".pdd-menu");
+    const native = dd.querySelector("select.pdd-native");
+    const setOpen = open => {
+      dd.classList.toggle("open", open);
+      trigger.setAttribute("aria-expanded", String(open));
+      menu.hidden = !open;
+    };
+    trigger.addEventListener("click", ev => {
+      ev.stopPropagation();
+      const willOpen = !dd.classList.contains("open");
+      grid.querySelectorAll(".pdd.open").forEach(o => { if(o !== dd){ o.classList.remove("open"); o.querySelector(".pdd-menu").hidden = true; } });
+      setOpen(willOpen);
+    });
+    menu.querySelectorAll(".pdd-option").forEach(opt => {
+      opt.addEventListener("click", ev => {
+        ev.stopPropagation();
+        setOpen(false);
+        if(native.value === opt.dataset.value) return;
+        native.value = opt.dataset.value;
+        native.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    });
+  });
+  if(!window.__pddCloseBound){
+    window.__pddCloseBound = true;
+    const closeAll = () => document.querySelectorAll(".pdd.open").forEach(o => { o.classList.remove("open"); o.querySelector(".pdd-menu").hidden = true; });
+    document.addEventListener("click", closeAll);
+    document.addEventListener("keydown", ev => { if(ev.key === "Escape") closeAll(); });
+  }
   grid.querySelectorAll(".pvariant select:not([data-focus-angle])").forEach(sel => {
     sel.addEventListener("change", () => {
       const entryId = sel.dataset.entry || sel.dataset.principal;

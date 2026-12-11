@@ -59,11 +59,12 @@
   }
   .back-link{
     display:inline-flex;align-items:center;gap:6px;
-    font-size:var(--fs-sm);font-weight:600;color:var(--btn-blue);cursor:pointer;margin-bottom:clamp(14px,2vw,22px);
+    font-size:var(--fs-sm);font-weight:700;color:var(--btn-blue);cursor:pointer;margin-bottom:clamp(14px,2vw,22px);
     transition:color var(--btn-dur) var(--ease);
     min-height:44px;
   }
   .back-link:hover{color:var(--btn-blue-dark);}
+  .page a.back-link{font-weight:700;}
   .page-head{
     display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;
     margin-bottom:clamp(22px,3vw,32px);
@@ -424,6 +425,44 @@
   }
   .pvariant select:hover{border-color:var(--line-hover);}
   .pvariant select:focus{border-color:var(--btn-blue);box-shadow:var(--focus-ring);outline:none;}
+  /* Selector propio (mismo estilo que "Ordenar por"): el select nativo queda oculto y sigue siendo la fuente del valor. */
+  .pdd{position:relative;}
+  .pdd.open{z-index:40;}
+  .pvariant:has(.pdd.open){z-index:40;}
+  .pdd select.pdd-native{position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;opacity:0;pointer-events:none;overflow:hidden;clip:rect(0 0 0 0);}
+  .pdd-trigger{
+    width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;
+    background:#fff;color:var(--ink);font-family:var(--font);font-size:13px;font-weight:600;text-align:left;
+    cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;
+    transition:border-color .12s,box-shadow .12s;
+  }
+  .pdd-trigger:hover{border-color:var(--line-hover);}
+  .pdd-trigger:focus-visible,.pdd.open .pdd-trigger{border-color:var(--btn-blue);box-shadow:var(--focus-ring);outline:none;}
+  .pdd-current{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .pdd-trigger svg{flex:none;width:14px;height:14px;color:#8a94a0;transition:transform .18s,color .12s;}
+  .pdd.open .pdd-trigger svg{transform:rotate(180deg);}
+  .pdd-trigger:hover svg,.pdd.open .pdd-trigger svg{color:var(--tint-text);}
+  .pdd-menu{
+    position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:10030;box-sizing:border-box;
+    max-height:260px;overflow-y:auto;padding:6px;background:#fff;border:1px solid var(--line);border-radius:10px;
+    box-shadow:0 12px 28px rgba(10,14,25,.15);
+  }
+  .pdd-menu[hidden]{display:none;}
+  .pdd-option{
+    width:100%;border:0;background:transparent;border-radius:7px;
+    padding:7px 12px;text-align:left;font:inherit;font-size:14px;font-weight:500;color:var(--ink-soft);cursor:pointer;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    transition:background-color .12s,color .12s;
+  }
+  .pdd-option::after{
+    content:"";width:14px;height:11px;flex:none;opacity:0;background-color:currentColor;
+    -webkit-mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 11'%3E%3Cpath d='M1.5 5.5 5.25 9 12.5 1.5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 11'%3E%3Cpath d='M1.5 5.5 5.25 9 12.5 1.5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+  .pdd-option:hover,.pdd-option:focus-visible{background:var(--tint);color:var(--tint-text);outline:none;}
+  .pdd-option.active{background:transparent;color:var(--tint-text);font-weight:600;}
+  .pdd-option.active:hover,.pdd-option.active:focus-visible{background:var(--tint);}
+  .pdd-option.active::after{opacity:1;}
   .cell.add-slot{align-items:stretch;padding:20px;background:#fff;}
   .add-slot .box{
     width:100%;min-height:200px;border:1.5px dashed #d3d9e0;border-radius:var(--radius-sm);
