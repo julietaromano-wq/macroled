@@ -227,7 +227,12 @@ function collectItemNewFacet(entries, family, group, item, inheritedNew){
     addMegamenuNewFacet(entries, "subfamilia", parsed.subfamilia, ctx);
     return;
   }
-  if(parsed.familia) addMegamenuNewFacet(entries, "familia", parsed.familia, ctx);
+  if(parsed.familia){
+    addMegamenuNewFacet(entries, "familia", parsed.familia, {
+      macrofamilia: ctx.macrofamilia,
+      familia: ""
+    });
+  }
 }
 
 function extractNewFacetsFromMenu(data){
