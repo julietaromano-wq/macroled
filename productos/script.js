@@ -115,6 +115,7 @@ const MEGAMENU_NEW_FACET_ALIAS = {
   "De Mesa": "Luminarias de Mesa",
   "De Pie": "Luminarias de Pie",
   "LIMA": "Lima",
+  "DUBAI": "Dubai",
   "ROMA": "Roma",
   "TOKIO": "Tokio",
   "KINETIC": "Kinetic",
@@ -148,7 +149,8 @@ const MEGAMENU_NEW_FACETS_FALLBACK = [
   { field: "subfamilia", value: "Conectores", macrofamilia: "Tiras LED", familia: "Tiras SMD" },
   { field: "familia", value: "Luz Guía", macrofamilia: "Mónaco" },
   { field: "familia", value: "Tapa exterior", macrofamilia: "Mónaco" },
-  { field: "familia", value: "Lima", macrofamilia: "Interruptores y Tomas" }
+  { field: "familia", value: "Lima", macrofamilia: "Interruptores y Tomas" },
+  { field: "familia", value: "Dubai", macrofamilia: "Interruptores y Tomas" }
 ];
 let _megamenuNewFacets = null;
 
@@ -327,7 +329,12 @@ const LUZ_CALLE_STANDARD_BANNER = {
   video: "https://s3.coresagroup.com/MACROLED/video/productos/LUZCALLESTANDARD_1080p_alta.mp4",
   poster: `${CDN_HOST}/fit-in/1600x500/filters:format(webp)/MACROLED/WEB/SLG2-100W-757-CW_FRONT.webp`,
 };
+const DUBAI_BANNER = {
+  video: "https://s3.coresagroup.com/MACROLED/video/productos/DUBAI.mp4",
+  poster: `${CDN_HOST}/fit-in/1600x500/filters:format(webp)/MACROLED/WEB/DUBAI-S-2CH-B_FRONT.png`,
+};
 const FAMILIA_BANNERS = {
+  "Dubai": DUBAI_BANNER,
 };
 const SUBFAMILIA_BANNERS = {
   "Highbay PRO 2026": HIGHBAY_PRO_BANNER,
@@ -521,6 +528,9 @@ function renderCategoryBanner(){
   /* Si ya eligió familia/subfamilia relacionada, anticipar descarga del video. */
   if(isHighbayProFamilia(activeFamilia) || activeSubfamilias.some(isHighbayPro2026)){
     prefetchBannerVideo(HIGHBAY_PRO_BANNER.video);
+  }
+  if(normalizeBannerKey(activeFamilia) === "dubai" || normalizeBannerKey(activeMacro) === "interruptores y tomas"){
+    prefetchBannerVideo(DUBAI_BANNER.video);
   }
   COMBO_BANNERS.forEach(c => {
     if(!c.data || !c.data.video) return;
