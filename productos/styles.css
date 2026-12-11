@@ -4889,3 +4889,29 @@ body.assistant-open #macroled-productos .ai-launch{
 
 /* Drawer mobile: "Borrar filtros" oculto hasta que haya filtros elegidos. */
 #macroled-productos .filters-mobile-footer .filters-clear[hidden]{display:none !important;}
+
+/* Mobile: evita el "temblor" horizontal. Hijos absolutos invisibles (p. ej. el
+   tooltip "SKU copiado" de las tarjetas de la columna derecha) se salian del
+   viewport y agrandaban el ancho scrolleable. clip recorta sin crear contenedor
+   de scroll, asi que position:sticky de los hijos sigue funcionando. */
+#macroled-productos{
+  overflow-x:clip;
+  max-width:100%;
+}
+@supports not (overflow:clip){
+  #macroled-productos{overflow-x:hidden;}
+}
+
+/* Card de producto en mobile: nombre 14px (mismo peso), valores de atributos y SKU 12px. */
+@media (max-width:640px){
+  #macroled-productos .card-title,
+  #macroled-productos .grid.list .card-title{font-size:14px !important;}
+  #macroled-productos .spec .val,
+  #macroled-productos .card-sku{font-size:12px !important;}
+}
+/* Jerarquia: nombre y valores mandan; el SKU queda como dato secundario. */
+@media (max-width:640px){
+  #macroled-productos .card-sku{font-size:11px !important;font-weight:400 !important;}
+  #macroled-productos .spec .spec-label,
+  #macroled-productos .spec b{font-size:11px !important;}
+}
