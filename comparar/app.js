@@ -1558,6 +1558,21 @@ function prepareComparePrint(){
   const modal = document.getElementById("modalOverlay");
   if(modal) modal.classList.remove("open");
   setComparePrintChrome(true);
+
+  // Fecha y hora de impresión propias (el margen de hoja en 0 elimina las del navegador)
+  const copy = document.querySelector(".page-head-copy");
+  if(copy){
+    let stamp = document.getElementById("printStamp");
+    if(!stamp){
+      stamp = document.createElement("div");
+      stamp.id = "printStamp";
+      stamp.className = "print-stamp";
+      copy.appendChild(stamp);
+    }
+    const d = new Date();
+    stamp.textContent = "Impreso el " + d.toLocaleDateString("es-AR") + " a las " +
+      d.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+  }
 }
 
 function cleanupComparePrint(){

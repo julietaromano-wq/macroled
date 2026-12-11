@@ -70,6 +70,7 @@
     margin-bottom:clamp(22px,3vw,32px);
   }
   .page-head-copy{min-width:0;flex:1;}
+  .print-stamp{display:none;}
   .page-head h1{
     font-size:32px;font-weight:800;color:var(--navy);
     margin:0 0 6px;letter-spacing:-.2px;line-height:1.15;
@@ -275,7 +276,7 @@
   .diff-toggle .dt-short{display:none;}
   /* Títulos de grupo: misma barra que .spec-group-head de la ficha */
   .cell.section{
-    grid-column:1/-1;background:var(--section-bg);color:var(--tint-text);
+    grid-column:1/-1;margin:0 !important;background:var(--section-bg);color:var(--tint-text);
     font-size:var(--fs-base);font-weight:600;letter-spacing:0;text-transform:none;
     padding:10px 14px;
     min-height:0;overflow:hidden;
@@ -660,6 +661,7 @@
       border-bottom:1px solid #e6e6e6 !important;
     }
     .page-head h1{display:none !important;}
+    .print-stamp{display:block !important;margin-top:2px !important;font-size:11px !important;color:#5b6472 !important;}
     .page-head .count{
       display:block !important;
       margin-top:6px !important;
@@ -869,7 +871,9 @@
     }
 
     /* Hoja en vertical (retrato), como pediste */
-    @page{size:portrait;margin:12mm;}
+    /* margen 0: el navegador no imprime fecha/titulo/URL en los margenes; el aire se da con padding en .page */
+    @page{size:portrait;margin:0;}
+    .page{padding:12mm !important;}
   }
   /* pista de "deslizÃ¡ para comparar" â€” solo tablet/mobile con >1 producto */
   .swipe-hint{

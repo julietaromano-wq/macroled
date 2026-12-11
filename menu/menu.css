@@ -1241,6 +1241,8 @@ a.mm-group-label:hover {
   margin-left: auto !important; font-size: 14px; font-weight: 700; color: #0086b5;
   text-decoration: none; flex-shrink: 0; padding: 4px 0 4px 12px; white-space: nowrap;
 }
+/* Webflow le da flex-grow al <a>: el link se estiraba y el texto quedaba corrido del borde derecho */
+#mm-mobile .screen-header .view-all-inline { flex: 0 0 auto !important; width: auto !important; margin-left: auto !important; }
 #mm-mobile .view-all-inline svg { width: 15px; height: 15px; }
 #mm-mobile .menu-list { list-style: none; }
 #mm-mobile .menu-list li { border-bottom: 1px solid #ececef; }
