@@ -1580,6 +1580,19 @@ function cleanupComparePrint(){
   setComparePrintChrome(false);
 }
 
+// "Imprimir comparación": en mobile se muestra solo "Imprimir" (la parte extra se oculta por CSS)
+(function(){
+  const btn = document.getElementById("printBtn");
+  if(!btn || btn.querySelector(".pb-more")) return;
+  const node = [...btn.childNodes].find(n => n.nodeType === 3 && /comparaci/i.test(n.textContent));
+  if(!node) return;
+  const m = node.textContent.match(/^(\s*)(Imprimir)(\s+comparaci[oó]n)(\s*)$/i);
+  if(!m) return;
+  const wrap = document.createElement("span");
+  wrap.innerHTML = m[1] + m[2] + '<span class="pb-more">' + m[3] + "</span>" + m[4];
+  node.replaceWith(...wrap.childNodes);
+})();
+
 document.getElementById("printBtn").addEventListener("click", () => {
   prepareComparePrint();
   requestAnimationFrame(() => window.print());

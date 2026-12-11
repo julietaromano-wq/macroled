@@ -4915,3 +4915,12 @@ body.assistant-open #macroled-productos .ai-launch{
   #macroled-productos .spec .spec-label,
   #macroled-productos .spec b{font-size:11px !important;}
 }
+
+/* iOS hace zoom al enfocar un campo con menos de 16px: en mobile/tablet los campos de texto usan 16px */
+@media (max-width:1024px){
+  #macroled-productos .search-bar input,
+  #macroled-productos .potencia-field input,
+  #macroled-productos input[type="text"],
+  #macroled-productos input[type="search"],
+  #macroled-productos input[type="number"]{font-size:16px !important;}
+}
