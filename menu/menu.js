@@ -687,6 +687,9 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
       : '<span class="mm-tab-smart">Smart</span>';
   }
 
+  window.MACROLED_MENU = window.MACROLED_MENU || {};
+  window.MACROLED_MENU.smartBadge = smartBadge;
+
   function renderTile(item) {
     var href = item.href && item.href !== "#" ? item.href : "#";
     var blankAttrs = item.targetBlank
@@ -1380,8 +1383,17 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
   function badgesHtml(item) {
     var html = "";
     if (item.isNew) html += '<span class="mm-tab-new">Nuevo</span>';
-    html += smartBadge(item);
+    html += window.MACROLED_MENU.smartBadge(item);
     return html;
+  }
+
+  // Miniatura del tile (una imagen, o dos superpuestas como DUBAI) para el menú mobile.
+  function thumbHtml(item) {
+    var srcs = item.imgs && item.imgs.length ? item.imgs.slice(0, 2) : (item.img ? [item.img] : []);
+    if (!srcs.length) return "";
+    return '<span class="mm-m-thumb' + (srcs.length > 1 ? " mm-m-thumb--duo" : "") + '">' +
+      srcs.map(function (src) { return '<img src="' + esc(src) + '" alt="" loading="lazy" />'; }).join("") +
+      "</span>";
   }
 
   function leafFromItem(item, extra) {
@@ -1389,6 +1401,8 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
     var href = item && item.href && item.href !== "#" ? item.href : "#";
     return {
       label: item.name,
+      img: item.img || "",
+      imgs: item.imgs || null,
       href: href,
       targetBlank: !!item.targetBlank,
       isNew: !!(item.isNew || extra.isNew),
@@ -1429,6 +1443,8 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
   function desktopNavLinks() {
     var links = [];
     document.querySelectorAll("#macroled-menu .mm-links > a, #macroled-menu .mm-links > .mm-drop, #macroled-menu .mm-contact").forEach(function (el) {
+      // El menú mobile vive dentro de #macroled-menu: sin esto, el Contacto ya dibujado se vuelve a leer en cada apertura.
+      if (el.closest("#mm-mobile")) return;
       if (el.classList.contains("mm-drop")) {
         var trigger = el.querySelector(".mm-drop-trigger");
         var label = trigger ? (trigger.textContent || "").replace(/\s+/g, " ").trim() : "";
@@ -1484,7 +1500,7 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
           label: "Productos",
           children: {
             title: "Productos",
-            viewAllLabel: "Ver todos",
+            viewAllLabel: "Ver todo",
             viewAllHref: ALL_PRODUCTS_URL,
             items: data.map(familyToItem),
           },
@@ -1664,7 +1680,8 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
             '<span class="screen-title">' + esc(node.title) + "</span>" +
           "</button>" +
           (node.viewAllHref
-            ? '<a href="' + esc(node.viewAllHref) + '" class="view-all-inline">' + esc(node.viewAllLabel || "Ver todo") + "</a>"
+            ? '<a href="' + esc(node.viewAllHref) + '" class="view-all-inline">' + esc(node.viewAllLabel || "Ver todo") +
+              '<svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M647-440H160v-80h487L423-744l57-56 320 320-320 320-57-56 224-224Z"/></svg></a>'
             : "") +
         "</div>"
       )) +
@@ -1676,7 +1693,12 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
             }
             return '<li class="mm-mobile-group-label">' + esc(item.label) + "</li>";
           }
-          var label = '<span class="item-label">' + esc(item.label) + badgesHtml(item) + "</span>";
+          var thumb = thumbHtml(item);
+          var badges = badgesHtml(item);
+          var label = thumb
+            ? '<span class="item-main">' + thumb + '<span class="item-label">' + esc(item.label) + "</span></span>" +
+              (badges ? '<span class="item-badges">' + badges + "</span>" : "")
+            : '<span class="item-label">' + esc(item.label) + badges + "</span>";
           if (item.isContact) {
             return '<li class="mm-mobile-contact"><a class="mm-contact" href="' + esc(item.href || "#") + '">' + esc(item.label) + "</a></li>";
           }
@@ -1684,7 +1706,7 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
             return "<li><button type=\"button\" data-action=\"forward\" data-idx=\"" + i + "\">" + label + '<span class="chevron"></span></button></li>';
           }
           var blank = item.targetBlank ? ' target="_blank" rel="noopener noreferrer"' : "";
-          return "<li><a href=\"" + esc(item.href || "#") + "\"" + blank + ">" + label + "</a></li>";
+          return "<li><a" + (thumb ? ' class="has-thumb"' : "") + " href=\"" + esc(item.href || "#") + "\"" + blank + ">" + label + "</a></li>";
         }).join("") +
       "</ul></div>";
 
