@@ -2495,7 +2495,7 @@
     }
   }
 
-  async function buildTechnicalSheet(options) {
+  async function buildTechnicalSheet() {
     const data = collectSheetData();
     const [JsPDF, image, coresaLogo, macroledLogoWhite, macroledLogoCyan] = await Promise.all([
       loadJsPdf(),
@@ -2720,9 +2720,6 @@
       title: fileName.replace(/\.pdf$/i, ""),
       creator: "MACROLED",
     });
-    if (options && options.fitWidth) {
-      try { doc.setDisplayMode("fullwidth", "continuous"); } catch (e) {}
-    }
     return { blob: doc.output("blob"), fileName: fileName };
   }
 
@@ -4920,28 +4917,154 @@
     await downloadWarrantySheet(null);
   }
 
+  const SHEET_PDFJS_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs";
+  const SHEET_PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
+
+  /* Misma regla que ARQ: en el teléfono la hoja no va en un iframe. */
   function prefersMobileSheet() {
     try {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("mobile") === "1") return true;
-      const width = window.innerWidth || 0;
-      if (width && width <= 820) return true;
-      if (window.matchMedia && window.matchMedia("(max-width: 820px)").matches) return true;
-    } catch (e) {}
-    return false;
+      if (new URLSearchParams(window.location.search).get("mobile") === "1") return true;
+      return !!(window.matchMedia && window.matchMedia("(max-width: 767px)").matches);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function sheetViewerButton(path, label) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("aria-label", label);
+    btn.style.cssText = "width:40px;height:40px;padding:0;border:0;border-radius:0;background:transparent;color:#fff;cursor:pointer;";
+    btn.innerHTML =
+      '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      path +
+      "</svg>";
+    return btn;
+  }
+
+  function triggerSheetDownload(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+
+  function downloadSheetFile(blob, fileName) {
+    const file = new File([blob], fileName, { type: "application/pdf" });
+    if (/iP(hone|ad|od)/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] }).catch((err) => {
+        if (!err || err.name !== "AbortError") triggerSheetDownload(blob, fileName);
+      });
+      return;
+    }
+    triggerSheetDownload(blob, fileName);
+  }
+
+  async function showMobileSheetViewer(blob, fileName) {
+    const status = document.getElementById("ml-datasheet-status") || document.getElementById("status");
+    if (status) status.remove();
+
+    const root = document.createElement("div");
+    root.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:#3c3c3c;";
+
+    const bar = document.createElement("div");
+    bar.style.cssText =
+      "position:relative;flex:none;display:flex;justify-content:flex-end;align-items:center;gap:4px;padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top));background:#1a1a1a;";
+
+    const downloadBtn = sheetViewerButton('<path d="M12 4v10"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/>', "Descargar");
+    downloadBtn.addEventListener("click", () => downloadSheetFile(blob, fileName));
+
+    const shareWrap = document.createElement("div");
+    shareWrap.style.cssText = "position:relative;";
+    const shareBtn = sheetViewerButton('<path d="M12 16V4"/><path d="m8 8 4-4 4 4"/><path d="M5 12v8h14v-8"/>', "Compartir");
+    const menu = document.createElement("div");
+    menu.style.cssText =
+      "position:absolute;top:100%;right:0;z-index:1;display:none;flex-direction:column;min-width:210px;background:#fff;color:#1a1a1a;box-shadow:0 8px 24px rgba(0,0,0,.2);";
+
+    const menuButton = (label) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = label;
+      btn.style.cssText =
+        "margin:0;border:0;background:transparent;text-align:left;padding:12px 16px;font:16px/1.3 'Noto Sans',Arial,sans-serif;color:#1a1a1a;cursor:pointer;";
+      return btn;
+    };
+    const copyBtn = menuButton("Copiar enlace");
+    copyBtn.addEventListener("click", async (event) => {
+      event.stopPropagation();
+      const href = window.location.href;
+      try {
+        await navigator.clipboard.writeText(href);
+      } catch (err) {
+        const field = document.createElement("textarea");
+        field.value = href;
+        document.body.appendChild(field);
+        field.select();
+        document.execCommand("copy");
+        field.remove();
+      }
+      copyBtn.textContent = "Enlace copiado";
+      menu.style.display = "none";
+    });
+    const whatsAppBtn = menuButton("Compartir en WhatsApp");
+    whatsAppBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      menu.style.display = "none";
+      window.open("https://wa.me/?text=" + encodeURIComponent(window.location.href), "_blank", "noopener");
+    });
+    menu.append(copyBtn, whatsAppBtn);
+    shareBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      menu.style.display = menu.style.display === "none" ? "flex" : "none";
+    });
+    document.addEventListener("click", () => {
+      menu.style.display = "none";
+    });
+    shareWrap.append(shareBtn, menu);
+    bar.append(downloadBtn, shareWrap);
+
+    const scroller = document.createElement("div");
+    scroller.style.cssText = "flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;";
+    const pages = document.createElement("div");
+    pages.style.cssText = "display:flex;flex-direction:column;gap:12px;padding:12px;box-sizing:border-box;";
+    scroller.append(pages);
+    root.append(bar, scroller);
+    document.body.append(root);
+
+    const pdfjs = await import(SHEET_PDFJS_URL);
+    pdfjs.GlobalWorkerOptions.workerSrc = SHEET_PDFJS_WORKER;
+    const pdf = await pdfjs.getDocument({ data: await blob.arrayBuffer() }).promise;
+    const pixelRatio = window.devicePixelRatio || 1;
+    const pageWidth = pages.clientWidth || Math.max(280, scroller.clientWidth - 24);
+    for (let index = 1; index <= pdf.numPages; index += 1) {
+      const page = await pdf.getPage(index);
+      const unscaled = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: pageWidth / unscaled.width });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.floor(viewport.width * pixelRatio);
+      canvas.height = Math.floor(viewport.height * pixelRatio);
+      canvas.style.cssText = "display:block;width:100%;height:auto;background:#fff;";
+      await page.render({
+        canvasContext: canvas.getContext("2d"),
+        viewport: viewport,
+        transform: pixelRatio === 1 ? undefined : [pixelRatio, 0, 0, pixelRatio, 0, 0],
+      }).promise;
+      pages.append(canvas);
+    }
   }
 
   async function viewGeneratedSheet(sku) {
-    const doc = await loadSheetDoc(sku);
-    prepareSheetFromDoc(doc);
-    const mobile = prefersMobileSheet();
-    const built = await buildTechnicalSheet(mobile ? { fitWidth: true } : undefined);
-    const file = new File([built.blob], built.fileName, { type: "application/pdf" });
-    const url = URL.createObjectURL(file);
-    if (!mobile) return url;
-    /* El visor del celular muestra la hoja completa y la barra de descargar y compartir.
-       Dentro de un iframe esa barra no aparece y la hoja se corta. */
-    window.location.replace(url);
+    const product = await loadSheetDoc(sku);
+    prepareSheetFromDoc(product);
+    const built = await buildTechnicalSheet();
+    if (!prefersMobileSheet()) {
+      const file = new File([built.blob], built.fileName, { type: "application/pdf" });
+      return URL.createObjectURL(file);
+    }
+    await showMobileSheetViewer(built.blob, built.fileName);
     return new Promise(function () {});
   }
 
