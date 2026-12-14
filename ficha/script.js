@@ -1333,6 +1333,31 @@
     return { count: Math.max(1, Math.round(arm.n / option.power)), power: option.power };
   }
 
+  /* Rack Focus: cada módulo es de 250W y el rack trae los datos de UN módulo (corriente, eficiencia).
+     Se calcula para la cantidad que soporta: corriente × N y flujo luminoso = eficiencia × potencia.
+     La marca __modulos evita escalar dos veces el mismo mapa (se vuelve a pasar al pintar). */
+  const FOCUS_MODULE_W = 250;
+  function applyFocusModuleValues(specs, sku) {
+    const arm = parseLocaleNumber(lookupSpec(specs, "Potencia"));
+    const count = arm ? Math.max(1, Math.round(arm.n / FOCUS_MODULE_W)) : 0;
+    const origin = { keys: new Set(), scaled: new Set(), count: count, modulePower: FOCUS_MODULE_W };
+    if (count) {
+      if (!specs.__modulos) {
+        const cur = lookupSpec(specs, "Corriente");
+        if (cur && count > 1) specs["Corriente"] = scaleByModules(cur, count);
+        const eff = parseLocaleNumber(lookupSpec(specs, "Lúmenes/W"));
+        if (eff && !hasSpecValue(specs["Flujo luminoso"])) specs["Flujo luminoso"] = Math.round(eff.n * arm.n).toLocaleString("es-AR") + "lm";
+        specs.__modulos = String(count);
+      }
+      origin.keys.add("Corriente");
+      origin.keys.add("Flujo luminoso");
+      origin.scaled.add("Corriente");
+      origin.scaled.add("Flujo luminoso");
+    }
+    moduleOrigin = origin;
+    return specs;
+  }
+
   function applyModuleValues(specs, sku) {
     const { count, power } = moduleCountFor(sku, specs);
     const origin = { keys: new Set(), scaled: new Set(), count: count, modulePower: power };
@@ -1426,7 +1451,7 @@
   /* Brazo configurable: un solo bloque "eléctricas y lumínicas del módulo", con primero lo que
      cambia según la cantidad de módulos (potencia, flujo luminoso, corriente de entrada), y los
      materiales como "del brazo". */
-  const MODULE_FIRST_ROWS = ["Potencia", "Flujo luminoso", "Corriente de Entrada"];
+  const MODULE_FIRST_ROWS = ["Potencia", "Flujo luminoso", "Corriente de Entrada", "Corriente"];
   function arrangeModuleGroups(groups) {
     const electric = groups.find((g) => /el[eé]ctric/i.test(g.title));
     const luminic = groups.find((g) => /lum[ií]nic/i.test(g.title));
@@ -1469,7 +1494,12 @@
     if (!luminic.rows.some((row) => normalizeSpecKey(row.key) === "Ángulo de apertura")) {
       luminic.rows.push({ key: "Ángulo de apertura", tip: "Ángulo en el que se distribuye la luz." });
     }
-    return copy;
+    applyFocusModuleValues(map, sku);
+    if (moduleOrigin.keys.size === 0) return copy;
+    if (!luminic.rows.some((row) => normalizeSpecKey(row.key) === "Flujo luminoso")) {
+      luminic.rows.push({ key: "Flujo luminoso", tip: specTipFor("Flujo luminoso") });
+    }
+    return arrangeModuleGroups(copy);
   }
 
   function specTipFor(key) {
@@ -3629,7 +3659,10 @@
       ies: iesUrl,
     });
 
-    if (isFocusRackSku(sku)) specs["Ángulo de apertura"] = focusAngleFor(sku);
+    if (isFocusRackSku(sku)) {
+      specs["Ángulo de apertura"] = focusAngleFor(sku);
+      applyFocusModuleValues(specs, sku);
+    }
     else if (isModuleAngleSku(sku)) applyModuleValues(specs, sku);
     lastSpecExtra = {
       SKU: sku,
@@ -5005,7 +5038,10 @@
     setSheetText("ficha-lead", description);
     setSheetText("ficha-eyebrow", [macro, family].filter(Boolean).join(" · "));
     forcedSheetUrl = absoluteProductUrl(doc);
-    if (isFocusRackSku(sku)) specs["Ángulo de apertura"] = focusAngleFor(sku);
+    if (isFocusRackSku(sku)) {
+      specs["Ángulo de apertura"] = focusAngleFor(sku);
+      applyFocusModuleValues(specs, sku);
+    }
     else if (isModuleAngleSku(sku)) applyModuleValues(specs, sku);
     updateSpecVals(specs, {
       SKU: sku,

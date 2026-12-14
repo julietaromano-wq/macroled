@@ -50,17 +50,23 @@
     window.dispatchEvent(new CustomEvent("macroled-compare-changed", { detail: list }));
   }
 
-  /* Brazos configurables con módulos (Olimpus G2): solo se comparan con otros brazos.
-     Mismo listado que MODULE_ANGLE_SKUS de ficha/script.js y comparar/app.js. */
+  /* Brazos / racks (Olimpus G2 y Rack Focus): solo se comparan con otros brazos.
+     Mismo listado que MODULE_ANGLE_SKUS y FOCUS_RACK_SKUS de ficha/script.js y comparar/app.js. */
   const ARM_SKUS = [
     "OLIMPUSG2-BR-250W",
     "OLIMPUSG2-BR-500W-750W",
     "OLIMPUSG2-BR-1000W-1250W",
+    "FOCUS-BR-250W",
+    "FOCUS-BR-500W",
+    "FOCUS-BR-750W",
+    "FOCUS-BR-1000W",
   ];
   function isArmSku(sku) {
     return ARM_SKUS.indexOf(String(sku || "").trim().toUpperCase()) >= 0;
   }
-  /* true si el producto puede entrar a la lista actual (brazos con brazos, el resto con el resto) */
+  /* true si el producto es del mismo tipo que lo que ya hay en la lista (brazos con brazos). No bloquea:
+     el buscador de la comparativa solo ofrece del mismo tipo, y si igual se mezclan desde una ficha, la
+     comparativa muestra el formato general (con la aclaración de los módulos). */
   function canAddToCompare(product) {
     const list = getCompareList();
     if (!list.length || !product) return true;
@@ -163,7 +169,6 @@
   function addToCompare(product) {
     // product: {sku, nombre, img, focusAngulo?, docId?, entryId?}
     if (!product || !product.sku) return getCompareList();
-    if (!canAddToCompare(product)) return getCompareList();
     const list = getCompareList();
     const entryId = entryIdFor(product);
     if (list.some((p) => entryIdFor(p) === entryId)) return list;

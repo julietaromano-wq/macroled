@@ -403,12 +403,39 @@ function isAnguloAperturaRow(row){
   return /angulo/.test(label) && /apertura/.test(label);
 }
 
+/* Rack Focus: cada módulo es de 250W y el rack trae los datos de UN módulo (corriente, eficiencia).
+   Se calcula para la cantidad que soporta: corriente × N y flujo luminoso = eficiencia × potencia. */
+const FOCUS_MODULE_W = 250;
+function applyFocusModules(product){
+  if(product._focusModulesDone) return;
+  const arm = parseLocaleNumber(product.specs.potencia);
+  const count = arm ? Math.max(1, Math.round(arm.n / FOCUS_MODULE_W)) : 0;
+  product.moduleInfo = { count, power: FOCUS_MODULE_W };
+  if(!count) return;
+  product._focusModulesDone = true;
+  if(hasSpecValue(product.specs.corriente)){
+    // misma fila que los brazos G2 (Corriente de Entrada) para poder compararlos entre sí
+    product.specs.corriente_de_entrada = scaleByModules(product.specs.corriente, count);
+    delete product.specs.corriente;
+    const row = product.specRows.find(r => r.key === "corriente");
+    if(row){ row.key = "corriente_de_entrada"; row.label = "Corriente de Entrada"; }
+  }
+  const eff = parseLocaleNumber(product.specs.lumenes_w);
+  if(eff && !hasSpecValue(product.specs.flujo_luminoso)){
+    product.specs.flujo_luminoso = Math.round(eff.n * arm.n).toLocaleString("es-AR") + "lm";
+    if(!product.specRows.some(r => r.key === "flujo_luminoso")) product.specRows.push({ key: "flujo_luminoso", label: "Flujo Luminoso", group: "Lumínicas" });
+  }
+  product.specs[MODULES_ROW_KEY] = "Soporta " + count + (count === 1 ? " módulo" : " módulos") + " - No incluidos";
+  if(!product.specRows.some(r => r.key === MODULES_ROW_KEY)) product.specRows.push({ key: MODULES_ROW_KEY, label: "Módulos", group: "Lumínicas" });
+}
+
 function applyFocusAngle(product){
   if(!product || !isFocusRackSku(product.sku)) return product;
   const angle = normalizeFocusAngle(product.focusAngulo);
   product.focusAngulo = angle;
   product.specs = product.specs || {};
   product.specRows = product.specRows || [];
+  applyFocusModules(product);
   let matched = false;
   product.specRows.forEach(row => {
     if(!isAnguloAperturaRow(row)) return;
@@ -1118,8 +1145,8 @@ function tsFilterValue(value){
 function armsFilterClause(){
   const first = comparedProducts[0];
   if(!first) return "";
-  const list = "[" + [...MODULE_ANGLE_SKUS].join(",") + "]";
-  return isModuleAngleDoc(first) || first.moduleInfo ? ` && sku:=${list}` : ` && sku:!=${list}`;
+  const list = "[" + [...MODULE_ANGLE_SKUS, ...FOCUS_RACK_SKUS].join(",") + "]";
+  return isModuleAngleDoc(first) || isFocusRackSku(first.sku) || first.moduleInfo ? ` && sku:=${list}` : ` && sku:!=${list}`;
 }
 
 async function searchTypesenseModal(query){
@@ -1266,9 +1293,13 @@ function buildRows(){
   [...byGroup.values()].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, "es")).forEach(section => {
     if(armsMode && section.order === -1){
       // primero lo que cambia según la cantidad de módulos
-      const first = [MODULES_ROW_KEY, "potencia", "flujo_luminoso", "corriente_de_entrada"];
+      const first = [MODULES_ROW_KEY, "potencia", "flujo_luminoso", "corriente_de_entrada", "corriente"];
       const rank = f => { const i = first.indexOf(f.key); return i < 0 ? first.length : i; };
       section.filas = section.filas.map((f, i) => ({ f, i })).sort((a, b) => rank(a.f) - rank(b.f) || a.i - b.i).map(x => x.f);
+    }
+    if(!armsMode){
+      // formato general: la fila "Módulos" va primera de su sección
+      section.filas = section.filas.filter(f => f.key === MODULES_ROW_KEY).concat(section.filas.filter(f => f.key !== MODULES_ROW_KEY));
     }
     const filas = section.filas.filter(f => {
       const vals = comparedProducts.map(p => p.specs[f.key]);
@@ -1286,6 +1317,8 @@ function buildRows(){
 
 function render(){
   const grid = document.getElementById("compareGrid");
+  // brazos mezclados con otros productos (por error desde una ficha): formato general + aclaración de módulos
+  const mixedWithArms = comparedProducts.some(p => p.moduleInfo) && !comparedProducts.every(p => p.moduleInfo);
   const rows = buildRows();
 
   document.getElementById("countLabel").textContent =
@@ -1329,6 +1362,7 @@ function render(){
           ${productThumbHtml(p)}
           <div class="pname">${escHtml(p.name)}</div>
           <div class="psku">${escAttr(p.sku)}</div>
+          ${mixedWithArms && p.moduleInfo && p.moduleInfo.count ? `<div class="phead-modules">${escHtml(p.specs[MODULES_ROW_KEY] || "")}</div>` : ""}
           ${canOpenFicha ? `<span class="phead-hint">${ICON_LINK}<span>Ver ficha</span></span>` : ""}
           ${linkClose}
           ${variantPickerHtml(p)}
