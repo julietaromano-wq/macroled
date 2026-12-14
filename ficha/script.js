@@ -1300,13 +1300,60 @@
     return option ? option.inherited : [];
   }
 
+  /* Datos que salen del módulo (no del brazo) y, entre ellos, los que se suman por cada módulo.
+     Se recalcula en cada pintado; la ficha y el PDF leen de acá. */
+  let moduleOrigin = { keys: new Set(), scaled: new Set(), count: 0, modulePower: 0 };
+  const MODULE_SCALED_RE = /^(flujo luminoso|corriente de entrada)/i;
+
+  function parseLocaleNumber(text) {
+    /* "42.500lm" (punto de miles) -> 42500 ; "1.13A" -> 1.13 ; "1,13A" -> 1.13 */
+    const m = String(text || "").match(/(\d{1,3}(?:\.\d{3})+|\d+(?:[.,]\d+)?)/);
+    if (!m) return null;
+    const raw = m[1];
+    const n = /^\d{1,3}(\.\d{3})+$/.test(raw) ? parseFloat(raw.replace(/\./g, "")) : parseFloat(raw.replace(",", "."));
+    return Number.isFinite(n) ? { n: n, raw: raw, index: m.index } : null;
+  }
+
+  function scaleByModules(valor, count) {
+    const parsed = parseLocaleNumber(valor);
+    if (!parsed || count <= 1) return valor;
+    const total = parsed.n * count;
+    const thousands = /^\d{1,3}(\.\d{3})+$/.test(parsed.raw);
+    const text = thousands || total >= 1000
+      ? Math.round(total).toLocaleString("es-AR")
+      : String(Math.round(total * 100) / 100).replace(".", /,/.test(parsed.raw) ? "," : ".");
+    return String(valor).slice(0, parsed.index) + text + String(valor).slice(parsed.index + parsed.raw.length);
+  }
+
+  /* Cantidad de módulos que lleva el brazo = potencia del brazo / potencia de un módulo */
+  function moduleCountFor(sku, specs) {
+    const option = moduleOptionsFor(sku).find((item) => item.angle === moduleAngleFor(sku));
+    const arm = parseLocaleNumber(lookupSpec(specs, "Potencia"));
+    if (!option || !option.power || !arm) return { count: 0, power: 0 };
+    return { count: Math.max(1, Math.round(arm.n / option.power)), power: option.power };
+  }
+
   function applyModuleValues(specs, sku) {
+    const { count, power } = moduleCountFor(sku, specs);
+    const origin = { keys: new Set(), scaled: new Set(), count: count, modulePower: power };
+    const put = (key, valor) => {
+      const scaled = count > 1 && MODULE_SCALED_RE.test(key);
+      specs[key] = scaled ? scaleByModules(valor, count) : valor;
+      origin.keys.add(key);
+      if (scaled) origin.scaled.add(key);
+    };
     const values = moduleValuesFor(sku);
-    if (values) Object.assign(specs, values);
+    if (values) Object.keys(values).forEach((key) => put(key, values[key]));
     /* lo propio del brazo (p. ej. su Potencia) nunca se pisa */
     moduleInheritedFor(sku).forEach((row) => {
-      if (!hasSpecValue(specs[row.key])) specs[row.key] = row.valor;
+      if (!hasSpecValue(specs[row.key])) put(row.key, row.valor);
+      else if (row.key !== "Potencia") {
+        /* ya cargado en un pintado anterior (y ya escalado): solo se marca su origen */
+        origin.keys.add(row.key);
+        if (count > 1 && MODULE_SCALED_RE.test(row.key)) origin.scaled.add(row.key);
+      }
     });
+    moduleOrigin = origin;
     return specs;
   }
 
@@ -1320,10 +1367,15 @@
       const values = {};
       const inherited = [];
       let angle = "";
+      let power = 0;
       rows.forEach((row) => {
         const campo = String((row && row.campo) || "").trim();
         const valor = row && row.valor != null ? String(row.valor).trim() : "";
         if (!hasSpecValue(valor)) return;
+        if (campo === "potencia") {
+          const p = parseLocaleNumber(valor);
+          if (p) power = p.n;
+        }
         const nombre = String((row && row.nombre) || campo).trim();
         if (campo === "angulo_de_apertura") {
           const n = parseInt(valor.replace(",", "."), 10);
@@ -1339,7 +1391,7 @@
           inherited.push({ key: normalizeSpecKey(nombre), valor: valor, grupo: grupo });
         }
       });
-      if (angle) options.push({ angle: angle, values: values, inherited: inherited });
+      if (angle) options.push({ angle: angle, power: power, values: values, inherited: inherited });
     });
     return options;
   }
@@ -1368,7 +1420,37 @@
       if (copy.some((group) => group.rows.some((row) => normalizeSpecKey(row.key) === item.key))) return;
       groupFor(item.grupo).rows.push({ key: item.key, tip: specTipFor(item.key) });
     });
-    return copy;
+    return arrangeModuleGroups(copy);
+  }
+
+  /* Brazo configurable: un solo bloque "eléctricas y lumínicas del módulo", con primero lo que
+     cambia según la cantidad de módulos (potencia, flujo luminoso, corriente de entrada), y los
+     materiales como "del brazo". */
+  const MODULE_FIRST_ROWS = ["Potencia", "Flujo luminoso", "Corriente de Entrada"];
+  function arrangeModuleGroups(groups) {
+    const electric = groups.find((g) => /el[eé]ctric/i.test(g.title));
+    const luminic = groups.find((g) => /lum[ií]nic/i.test(g.title));
+    let out = groups.slice();
+    if (!electric && !luminic) return out;
+    const all = ((electric && electric.rows) || []).concat((luminic && luminic.rows) || []);
+    const rank = (row) => {
+      const i = MODULE_FIRST_ROWS.indexOf(normalizeSpecKey(row.key));
+      return i < 0 ? MODULE_FIRST_ROWS.length : i;
+    };
+    const rows = all.map((row, index) => ({ row, index })).sort((a, b) => rank(a.row) - rank(b.row) || a.index - b.index).map((x) => x.row);
+    const merged = { title: "Características eléctricas y lumínicas", module: true, icon: (electric || luminic).icon, rows: rows };
+    let placed = false;
+    out = out.reduce((list, g) => {
+      if (g === electric || g === luminic) {
+        if (!placed) { list.push(merged); placed = true; }
+      } else list.push(g);
+      return list;
+    }, []);
+    /* primero lo del brazo (materiales), después lo del módulo */
+    const mi = out.indexOf(merged);
+    const mats = out.filter((g, i) => i > mi && /material/i.test(g.title));
+    if (mats.length) out = out.slice(0, mi).concat(mats, [merged], out.slice(mi + 1).filter((g) => !mats.includes(g)));
+    return out;
   }
 
   function withFocusAngleRow(groups, map) {
@@ -1465,8 +1547,18 @@
     const root = document.getElementById("specGroups");
     if (!root) return;
     const map = specs || {};
+    moduleOrigin = { keys: new Set(), scaled: new Set(), count: 0, modulePower: 0 };
     const groups = withFocusAngleRow(dbSpecRows.length ? groupsFromDatabase() : SPEC_GROUPS, map);
     let html = "";
+    const isModuleRow = (key) => moduleOrigin.keys.has(normalizeSpecKey(key)) || moduleOrigin.keys.has(key);
+    /* El origen se indica en el título del grupo (eléctricas y lumínicas = del módulo).
+       En las filas solo queda lo que se sale de esa regla: lo calculado (×N) y la potencia, que es del brazo. */
+    const moduleGroup = (group) => moduleOrigin.keys.size > 0 && !!group.module;
+    const moduleTag = () => {
+      const n = moduleOrigin.count;
+      return n > 0 ? "Soporta " + n + (n === 1 ? " módulo" : " módulos") + " - No incluidos" : "Módulos - No incluidos";
+    };
+    const originBadge = () => "";
 
     groups.forEach((group, gi) => {
       const visibleRows = group.rows
@@ -1490,7 +1582,7 @@
       html += `
         <div class="spec-group${open ? " is-open" : ""}">
           <button type="button" class="spec-group-head" aria-expanded="${open ? "true" : "false"}">
-            <span class="sg-title">${group.icon}<span class="sg-title-text">${escapeHtml(group.title)}</span></span>
+            <span class="sg-title">${group.icon}<span class="sg-title-text">${escapeHtml(group.title)}</span>${moduleGroup(group) ? '<span class="sg-origin">' + moduleTag() + '</span>' : ""}</span>
             <span class="sg-toggle" aria-hidden="true">${open ? "\u2212" : "+"}</span>
           </button>
           <div class="spec-body" style="max-height:${open ? "none" : "0px"}">
@@ -1501,8 +1593,10 @@
                 <span class="k">${
                   r.tip
                     ? `<button type="button" class="spec-tip" data-tip-title="${escapeHtml(r.key)}" data-tip="${escapeHtml(r.tip)}" aria-label="${escapeHtml(r.key)}: más información"><span class="spec-tip__label">${escapeHtml(r.key)}</span>${SPEC_TIP_MARK}</button>`
+                    : moduleOrigin.keys.size
+                    ? `<span class="spec-tip__label">${escapeHtml(r.key)}</span>`
                     : escapeHtml(r.key)
-                }</span>
+                }${originBadge(r.key)}</span>
                 <span class="v" data-spec-val>${escapeHtml(r.val)}</span>
               </div>`
               )
@@ -1520,7 +1614,7 @@
     const luminicGroup = [...root.querySelectorAll(".spec-group")].find((g) =>
       g.querySelector(".sg-title-text")?.textContent?.includes("lumínicas")
     );
-    if (electricGroup && luminicGroup) {
+    if (electricGroup && luminicGroup && electricGroup !== luminicGroup) {
       const hasDimE = electricGroup.querySelector('[data-spec-key="Dimerizable"]');
       const dimL = luminicGroup.querySelector('[data-spec-key="Dimerizable"]');
       if (hasDimE && dimL) dimL.remove();
@@ -1551,11 +1645,38 @@
   if (commercialGroupsRoot) commercialGroupsRoot.addEventListener("click", onSpecAccordionClick);
   window.addEventListener("resize", syncAccordionHeights);
 
+  /* Destacadas propias de rack/brazo, después de Potencia (que ya viene fija en el markup) */
+  const RACK_QUICK_SPECS = [
+    { key: "Material del cuerpo", label: "Material" },
+    { key: "Tipo de instalación", label: "Instalación" },
+  ];
+
   function syncQuickSpecs(specs) {
     const root = document.querySelector(".quick-specs");
     if (!root) return;
     let visible = 0;
+    /* Racks/brazos (Focus y Olimpus G2): luz y lúmenes son de la luminaria, no del soporte.
+       Muestran Potencia (que soporta) + datos propios del brazo. */
+    const isRack = isFocusRackSku(specs.SKU) || isModuleAngleSku(specs.SKU);
+    root.querySelectorAll(".qspec[data-rack-extra]").forEach((n) => n.remove());
+    if (isRack) {
+      RACK_QUICK_SPECS.forEach(({ key, label }) => {
+        const block = document.createElement("div");
+        block.className = "qspec";
+        block.setAttribute("data-spec-key", key);
+        block.setAttribute("data-rack-extra", "");
+        block.innerHTML = `<span class="label">${escapeHtml(label)}</span><span class="val" data-spec-val></span>`;
+        root.appendChild(block);
+      });
+    }
     root.querySelectorAll(".qspec").forEach((block) => {
+      const lumFixture = /^(Temperatura del color|Flujo luminoso)$/.test(
+        block.getAttribute("data-spec-key") || ""
+      );
+      if (isRack && lumFixture) {
+        block.hidden = true;
+        return;
+      }
       const key = normalizeSpecKey(block.getAttribute("data-spec-key"));
       const valEl = block.querySelector("[data-spec-val]");
       let val = lookupSpec(specs, key);

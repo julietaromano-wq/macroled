@@ -496,6 +496,28 @@ function moduleForAngle(modules, angle){
 
 // Pisa las filas que dependen del módulo con las del módulo elegido y suma las eléctricas / lumínicas del módulo
 // que el brazo no trae (valores originales, sin calcular: igual que en Focus, donde el rack trae los datos del módulo)
+/* "42.500lm" (punto de miles) -> 42500 ; "1.13A" / "1,13A" -> 1.13 */
+function parseLocaleNumber(text){
+  const m = String(text || "").match(/(\d{1,3}(?:\.\d{3})+|\d+(?:[.,]\d+)?)/);
+  if(!m) return null;
+  const raw = m[1];
+  const n = /^\d{1,3}(\.\d{3})+$/.test(raw) ? parseFloat(raw.replace(/\./g, "")) : parseFloat(raw.replace(",", "."));
+  return Number.isFinite(n) ? { n, raw, index: m.index } : null;
+}
+function scaleByModules(valor, count){
+  const parsed = parseLocaleNumber(valor);
+  if(!parsed || count <= 1) return valor;
+  const total = parsed.n * count;
+  const thousands = /^\d{1,3}(\.\d{3})+$/.test(parsed.raw);
+  const text = thousands || total >= 1000
+    ? Math.round(total).toLocaleString("es-AR")
+    : String(Math.round(total * 100) / 100).replace(".", /,/.test(parsed.raw) ? "," : ".");
+  return String(valor).slice(0, parsed.index) + text + String(valor).slice(parsed.index + parsed.raw.length);
+}
+// Cambian con la cantidad de módulos (el resto de los datos del módulo no se suma)
+const MODULE_SCALED_CAMPOS = ["flujo_luminoso", "corriente_de_entrada"];
+const MODULES_ROW_KEY = "__modulos";
+
 function applyModuleAngle(product){
   if(!product || !product.modules || !product.modules.length) return product;
   const mod = moduleForAngle(product.modules, product.focusAngulo);
@@ -503,7 +525,18 @@ function applyModuleAngle(product){
   product.focusAngulo = mod.angle;
   product.specs = product.specs || {};
   product.specRows = product.specRows || [];
-  readEspecificaciones(mod.doc).forEach(row => {
+  // cantidad de módulos = potencia del brazo / potencia de un módulo
+  const modRows = readEspecificaciones(mod.doc);
+  const modPowerRow = modRows.find(r => r && r.campo === "potencia");
+  const modPower = modPowerRow ? parseLocaleNumber(modPowerRow.valor) : null;
+  const armPower = parseLocaleNumber(product.specs.potencia);
+  const count = modPower && armPower ? Math.max(1, Math.round(armPower.n / modPower.n)) : 0;
+  product.moduleInfo = { count, power: modPower ? modPower.n : 0 };
+  if(count){
+    product.specs[MODULES_ROW_KEY] = "Soporta " + count + (count === 1 ? " módulo" : " módulos") + " - No incluidos";
+    if(!product.specRows.some(r => r.key === MODULES_ROW_KEY)) product.specRows.push({ key: MODULES_ROW_KEY, label: "Módulos", group: "Lumínicas" });
+  }
+  modRows.forEach(row => {
     const key = String((row && row.campo) || "").trim();
     const valor = row && row.valor != null ? String(row.valor).trim() : "";
     if(!key || !hasSpecValue(valor)) return;
@@ -511,7 +544,7 @@ function applyModuleAngle(product){
     const inherit = !override && MODULE_INHERIT_GROUPS.test(String(row.grupo || "")) && !hasSpecValue(product.specs[key]);
     if(!override && !inherit) return;
     const isAngle = key === "angulo_de_apertura";
-    product.specs[key] = isAngle ? mod.angle : valor;
+    product.specs[key] = isAngle ? mod.angle : (MODULE_SCALED_CAMPOS.includes(key) ? scaleByModules(valor, count) : valor);
     const label = isAngle ? "Ángulo de apertura" : String(row.nombre || key).trim();
     const group = String(row.grupo || "").trim() || "Lumínicas";
     const existing = product.specRows.find(r => r.key === key);
@@ -1081,12 +1114,20 @@ function tsFilterValue(value){
   return "`" + String(value).replace(/\\/g, "\\\\").replace(/`/g, "\\`") + "`";
 }
 
+// Brazos configurables: solo se comparan con otros brazos (y el resto no se mezcla con brazos)
+function armsFilterClause(){
+  const first = comparedProducts[0];
+  if(!first) return "";
+  const list = "[" + [...MODULE_ANGLE_SKUS].join(",") + "]";
+  return isModuleAngleDoc(first) || first.moduleInfo ? ` && sku:=${list}` : ` && sku:!=${list}`;
+}
+
 async function searchTypesenseModal(query){
   const reference = comparedProducts[0];
   const params = new URLSearchParams({
     q: query && String(query).trim() ? String(query).trim() : "*",
     query_by: "nombre,nombre_typesense,sku,descripcion",
-    filter_by: BASE_FILTER,
+    filter_by: BASE_FILTER + armsFilterClause(),
     per_page: "20",
     page: "1",
     include_fields: "id,sku,nombre,nombre_typesense,descripcion,macrofamilia,familia,multiimage,imagen,link_ficha_web,variantes_sku,productos_compatibles,es_principal,especificaciones,discontinuo"
@@ -1208,14 +1249,27 @@ function buildRows(){
       if(!catalog.has(row.key)) catalog.set(row.key, row);
     });
   });
+  // Solo brazos: materiales primero y un único bloque "eléctricas y lumínicas" (de los módulos)
+  const armsMode = comparedProducts.length > 0 && comparedProducts.every(p => p.moduleInfo);
   const byGroup = new Map();
   catalog.forEach(row => {
-    const meta = groupMeta(row.group);
+    let meta = groupMeta(row.group);
+    if(armsMode){
+      if(meta.title === "Características materiales") meta = { ...meta, order: -2 };
+      else if(meta.title === "Características eléctricas" || meta.title === "Características lumínicas")
+        meta = { title: "Características eléctricas y lumínicas", icon: ICON_BOLT, order: -1 };
+    }
     if(!byGroup.has(meta.title)) byGroup.set(meta.title, { title: meta.title, icon: meta.icon, order: meta.order, filas: [] });
     byGroup.get(meta.title).filas.push(row);
   });
   const rows = [];
   [...byGroup.values()].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, "es")).forEach(section => {
+    if(armsMode && section.order === -1){
+      // primero lo que cambia según la cantidad de módulos
+      const first = [MODULES_ROW_KEY, "potencia", "flujo_luminoso", "corriente_de_entrada"];
+      const rank = f => { const i = first.indexOf(f.key); return i < 0 ? first.length : i; };
+      section.filas = section.filas.map((f, i) => ({ f, i })).sort((a, b) => rank(a.f) - rank(b.f) || a.i - b.i).map(x => x.f);
+    }
     const filas = section.filas.filter(f => {
       const vals = comparedProducts.map(p => p.specs[f.key]);
       if(!vals.some(hasSpecValue)) return false;
@@ -1225,7 +1279,7 @@ function buildRows(){
     });
     if(!filas.length) return;
     rows.push({ type: "section", label: section.title, icon: section.icon || "" });
-    filas.forEach(f => rows.push({ type: "row", label: f.label, key: f.key, tip: tipForSpec(f.key, f.label) }));
+    filas.forEach(f => rows.push({ type: "row", label: f.label, key: f.key, tip: f.key === MODULES_ROW_KEY ? "" : tipForSpec(f.key, f.label) }));
   });
   return rows;
 }
@@ -1316,7 +1370,7 @@ function render(){
       const p = comparedProducts[i];
       if(p){
         const val = p.specs[row.key];
-        html += `<div class="cell value coldata">${hasSpecValue(val) ? `<span class="value-text">${escHtml(val)}</span>` : '<span class="dash">—</span>'}</div>`;
+        html += `<div class="cell value coldata">${hasSpecValue(val) ? `<span class="value-text${row.key === MODULES_ROW_KEY ? " value-tag" : ""}">${escHtml(val)}</span>` : '<span class="dash">—</span>'}</div>`;
       }else{
         html += `<div class="cell value empty-col coldata"></div>`;
       }

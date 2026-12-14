@@ -265,6 +265,12 @@
         return;
       }
       if (cb.checked) {
+        const MC = window.MacroledCompare;
+        if (MC.canAddToCompare && !MC.canAddToCompare({ sku })) {
+          cb.checked = false;
+          showMsg(MC.isArmSku(sku) ? "Los brazos solo se comparan con otros brazos" : "Este producto no se puede comparar con brazos");
+          return;
+        }
         const focusAngulo = currentFocusAngulo(sku);
         const updated = window.MacroledCompare.addToCompare({
           sku,

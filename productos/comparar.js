@@ -50,6 +50,23 @@
     window.dispatchEvent(new CustomEvent("macroled-compare-changed", { detail: list }));
   }
 
+  /* Brazos configurables con módulos (Olimpus G2): solo se comparan con otros brazos.
+     Mismo listado que MODULE_ANGLE_SKUS de ficha/script.js y comparar/app.js. */
+  const ARM_SKUS = [
+    "OLIMPUSG2-BR-250W",
+    "OLIMPUSG2-BR-500W-750W",
+    "OLIMPUSG2-BR-1000W-1250W",
+  ];
+  function isArmSku(sku) {
+    return ARM_SKUS.indexOf(String(sku || "").trim().toUpperCase()) >= 0;
+  }
+  /* true si el producto puede entrar a la lista actual (brazos con brazos, el resto con el resto) */
+  function canAddToCompare(product) {
+    const list = getCompareList();
+    if (!list.length || !product) return true;
+    return isArmSku(product.sku) === isArmSku(list[0].sku);
+  }
+
   function sameSku(a, b) {
     return String(a || "").trim().toUpperCase() === String(b || "").trim().toUpperCase();
   }
@@ -146,6 +163,7 @@
   function addToCompare(product) {
     // product: {sku, nombre, img, focusAngulo?, docId?, entryId?}
     if (!product || !product.sku) return getCompareList();
+    if (!canAddToCompare(product)) return getCompareList();
     const list = getCompareList();
     const entryId = entryIdFor(product);
     if (list.some((p) => entryIdFor(p) === entryId)) return list;
@@ -193,5 +211,8 @@
     clearCompare,
     isInCompare,
     entryIdFor,
+    isArmSku,
+    canAddToCompare,
+    ARM_SKUS,
   };
 })(window);

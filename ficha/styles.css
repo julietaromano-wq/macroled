@@ -2478,3 +2478,46 @@ button.dl-card{
     font-size:14px;
   }
 }
+
+/* Origen del dato en brazos configurables: "Módulo" (no viene con el brazo) */
+.spec-origin{
+  display:inline-block;margin-left:8px;padding:1px 7px;border-radius:999px;
+  font-size:10.5px;font-weight:600;letter-spacing:.02em;line-height:1.6;white-space:nowrap;
+  color:var(--tint-text);background:var(--tint-bg,rgba(0,0,0,.06));
+}
+.spec-origin.is-scaled{outline:1px solid currentColor;}
+.spec-origin-note{
+  margin:0 0 12px;padding:10px 14px;border-radius:10px;
+  font-size:var(--fs-sm);color:var(--muted);background:var(--line-soft);
+}
+.sg-origin{
+  margin-left:10px;font-size:11px;font-weight:500;letter-spacing:.02em;
+  color:var(--muted);opacity:.85;white-space:nowrap;
+}
+.spec-origin{background:none;padding:0;margin-left:6px;font-weight:500;color:var(--muted);}
+.spec-origin.is-scaled,.spec-origin.is-arm{outline:none;}
+.spec-body > .spec-origin-note{margin:0;padding:10px 14px;border-radius:0;background:none;border-bottom:1px solid var(--line-soft);font-size:12.5px;}
+.sg-origin{margin-left:12px;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.65);font-size:11.5px;font-weight:500;color:var(--muted);}
+@media (max-width:640px){.sg-title{flex-wrap:wrap;row-gap:4px}.sg-origin{margin-left:0;flex-basis:100%;width:fit-content}}
+/* Aclaración debajo del título del grupo del módulo */
+.sg-title.has-sub{flex-direction:column;align-items:flex-start;gap:2px;}
+.sg-title.has-sub .sg-origin{margin:0;padding:0;background:none;border-radius:0;font-size:13px;font-weight:500;color:var(--ink);opacity:.8;flex-basis:auto;}
+@media (max-width:640px){.sg-title.has-sub{flex-wrap:nowrap}}
+.sg-title.has-sub{min-width:0;flex:1 1 auto;padding-right:8px;}
+.sg-title.has-sub .sg-origin{white-space:normal;}
+/* Tag del módulo: debajo del encabezado azul, fuera de la franja */
+.sg-origin-row{padding:10px 14px 2px;}
+.sg-origin-row .sg-origin{display:inline-block;margin:0;padding:3px 10px;border-radius:999px;background:var(--line-soft);font-size:12.5px;font-weight:500;color:var(--ink);opacity:1;white-space:normal;}
+/* Aclaración del módulo: texto de jerarquía, sin pastilla */
+.sg-origin-row{padding:10px 14px 0;}
+.sg-origin-row .sg-origin{display:block;padding:0;border-radius:0;background:none;font-size:13px;font-weight:600;color:var(--muted);}
+/* Aclaración del módulo: etiqueta con fondo, esquinas rectas */
+.sg-origin-row{padding:10px 14px 2px;}
+.sg-origin-row .sg-origin{display:inline-block;padding:3px 10px;border-radius:0;background:var(--line-soft);font-size:12.5px;font-weight:500;color:var(--ink);white-space:normal;}
+/* Tag del módulo dentro del título del grupo */
+.sg-origin-row{display:none;}
+.sg-title{flex-wrap:wrap;row-gap:4px;}
+.sg-title .sg-origin{margin-left:12px;padding:2px 9px;border-radius:0;background:var(--line-soft);font-size:12px;font-weight:500;color:var(--ink);white-space:nowrap;}
+@media (max-width:640px){.sg-title .sg-origin{margin-left:0;flex-basis:auto}.sg-title{flex-direction:column;align-items:flex-start}}
+.sg-title .sg-origin{background:#fff;}
+@media (max-width:640px){.sg-title{row-gap:10px}.spec-group-head:has(.sg-origin){padding-top:12px;padding-bottom:12px}}
