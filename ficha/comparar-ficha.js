@@ -231,7 +231,15 @@
     return sku;
   }
 
+  /* Brazos y racks: la entrada es la del brazo (potencia), con el ángulo que tenga en la comparativa */
+  function armEntryInList(list, sku, docId) {
+    const MC = window.MacroledCompare;
+    if (!MC.isArmSku || !MC.isArmSku(sku)) return null;
+    return list.find((p) => String(p.sku).toUpperCase() === String(sku).toUpperCase() && String(p.docId || "") === String(docId || "")) || null;
+  }
+
   function isCurrentAngleInList(list, sku, docId) {
+    if (armEntryInList(list, sku, docId)) return true;
     const angle = currentFocusAngulo(sku);
     const entryId = compareEntryId({ sku: sku, docId: docId, focusAngulo: angle });
     return list.some((p) => compareEntryId(p) === entryId);
@@ -281,7 +289,8 @@
         }
       } else {
         const focusAngulo = currentFocusAngulo(sku);
-        window.MacroledCompare.removeFromCompare(compareEntryId({ sku: sku, docId: docId, focusAngulo: focusAngulo }));
+        const armEntry = armEntryInList(window.MacroledCompare.getCompareList(), sku, docId);
+        window.MacroledCompare.removeFromCompare(armEntry ? compareEntryId(armEntry) : compareEntryId({ sku: sku, docId: docId, focusAngulo: focusAngulo }));
         showMsg("");
       }
       renderCompareBar();

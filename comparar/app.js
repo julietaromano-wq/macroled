@@ -1554,14 +1554,8 @@ function openModal(){
     isSelected: key => {
       const k = skuKey(key);
       const matches = comparedProducts.filter(p => productDocKey(p) === k || (!p.docId && (skuKey(p.principalSku) === k || skuKey(p.sku) === k)));
-      if(isFocusRackSku(key)){
-        const used = new Set(matches.map(p => normalizeFocusAngle(p.focusAngulo)));
-        return used.size >= FOCUS_ANGLES.length;
-      }
-      // Configurable con módulos: queda "seleccionado" cuando ya están todos sus ángulos
-      const sameDoc = comparedProducts.filter(p => productDocKey(p) === k);
-      const first = sameDoc[0];
-      if(first && first.modules && first.modules.length) return sameDoc.length >= first.modules.length;
+      // Brazos y racks: el ángulo se cambia desde el selector de la columna, así que con el brazo
+      // (o la potencia) ya agregado no se vuelve a ofrecer
       return matches.length > 0;
     },
     atLimit: () => comparedProducts.length >= COMPARE_MAX,
@@ -1571,6 +1565,7 @@ function openModal(){
       const key = docId || sku;
       const sameProduct = comparedProducts.filter(p => productDocKey(p) === skuKey(key) || (!p.docId && (skuKey(p.principalSku) === skuKey(sku) || skuKey(p.sku) === skuKey(sku))));
       const modules = await loadModuleOptions(doc);
+      if((modules.length || isFocusRackSku(sku)) && sameProduct.length) return;
       let focusAngulo = "";
       if(modules.length){
         // configurable con módulos: primer ángulo que todavía no esté en la comparación

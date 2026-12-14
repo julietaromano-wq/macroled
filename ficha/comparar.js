@@ -173,6 +173,8 @@
     const entryId = entryIdFor(product);
     if (list.some((p) => entryIdFor(p) === entryId)) return list;
     const docId = docIdOf(product);
+    // Brazos y racks: el mismo brazo (misma potencia) no entra dos veces; el ángulo se cambia en la comparativa
+    if (isArmSku(product.sku) && list.some((p) => sameSku(p.sku, product.sku) && docIdOf(p) === docId)) return list;
     if (!product.focusAngulo && list.some((p) => p.sku === product.sku && !p.focusAngulo && docIdOf(p) === docId)) return list;
     if (list.length >= COMPARE_MAX) return list;
     const item = {
