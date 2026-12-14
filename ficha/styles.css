@@ -554,7 +554,8 @@ main{padding:calc(26px + clamp(12px,2vw,24px)) clamp(12px,2vw,24px) 0;}
   display:flex;flex-direction:column;align-items:flex-start;gap:4px;
   padding:2px 18px;text-align:left;
 }
-.qspec:not([hidden]) + .qspec:not([hidden]){border-left:1px solid var(--line-soft);}
+/* ~ y no +: entre dos visibles puede haber un qspec oculto (Luz / Lúmenes en brazos) */
+.qspec:not([hidden]) ~ .qspec:not([hidden]){border-left:1px solid var(--line-soft);}
 .qspec[hidden]{display:none !important;}
 .qspec-icon{color:#8b95a3;margin-bottom:4px;}
 .qspec .label{

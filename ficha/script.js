@@ -1678,7 +1678,7 @@
   /* Destacadas propias de rack/brazo, después de Potencia (que ya viene fija en el markup) */
   const RACK_QUICK_SPECS = [
     { key: "Material del cuerpo", label: "Material" },
-    { key: "Tipo de instalación", label: "Instalación" },
+    { key: "Protección IP", label: "Protección IP" },
   ];
 
   function syncQuickSpecs(specs) {
