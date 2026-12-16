@@ -146,7 +146,7 @@ const MEGAMENU_DATA = [
         { name: "Invictus", count: "28 Productos", img: `${CDN}/250x250/filters:format(png)/MACROLED/1000/INVICTUS-1000W-10D-857.png`, href: "#" },
         { name: "Titan", count: "28 Productos", img: `${CDN}/filters:format(webp)/MACROLED/250/titan.png`, href: "#" },
         { name: "Focus", count: "28 Productos", img: `${CDN}/filters:format(webp)/MACROLED/250/focus.png`, href: "#" },
-        { name: "Olimpus G2", count: "12 Productos", img: `${CDN}/250x250/filters:format(webp)/MACROLED/WEB/OLIMPUSG2-BR-500W-750W_HERO.png`, href: "/productos?macrofamilia=Luminarias+de+Proyecto&familia=Reflectores&subfamilia=OLIMPUS+G2", isNew: true },
+        { name: "Olimpus G2", count: "12 Productos", img: `${CDN}/250x250/filters:format(webp)/MACROLED/WEB/OLIMPUSG2-BR-500W-750W_HERO.png`, href: "/productos?macrofamilia=Luminarias+de+Proyecto&familia=Reflectores&subfamilia=Olimpus+G2", isNew: true },
         { name: "Olimpus", count: "28 Productos", img: `${CDN}/filters:format(webp)/MACROLED/250/olimpus.png`, href: "#" },
         { name: "Industrial", count: "28 Productos", img: `${CDN}/filters:format(webp)/MACROLED/250/industrial.png`, href: "/productos?macrofamilia=Luminarias+de+Proyecto&familia=Reflectores&subfamilia=Reflector+Industrial" },
       ]},
@@ -256,7 +256,7 @@ const MEGAMENU_DATA = [
     items: [
       { name: "DUBAI", count: "16 Productos", imgs: [`${CDN}/250x250/filters:format(webp)/MACROLED/WEB/DUBAI-S-2CH-B_FRONT.png`, `${CDN}/250x250/filters:format(webp)/MACROLED/WEB/DUBAI-S-2CH-N_FRONT.png`], href: "#", isNew: true, isSmart: true },
       { name: "LIMA", count: "61 Productos", img: "https://s3.coresagroup.com/MACROLED/250/lima.webp", href: "#", isNew: true },
-      { name: "ROMA", count: "13 Productos", img: "https://s3.coresagroup.com/MACROLED/250/roma.png", href: "#" },
+      { name: "ROMA", count: "13 Productos", img: "https://s3.coresagroup.com/MACROLED/250/roma.png", href: "#", isSmart: true },
       { name: "TOKIO", count: "9 Productos", img: "https://s3.coresagroup.com/MACROLED/250/tokio.png", href: "#" },
       { name: "KINETIC", count: "6 Productos", img: `${CDN}/filters:format(webp)/MACROLED/250/kinetic.png`, href: "#", isSmart: true },
     ],
@@ -362,7 +362,7 @@ if (typeof module !== "undefined") module.exports = MEGAMENU_DATA;
   };
   var FAMILIA_ALIAS = {
     "Titan": "TITAN",
-    "Olimpus": "OLIMPUS",
+    "Olimpus": "Olimpus",
     "Industrial": "Reflector Industrial",
     "Inalámbricas": "Luminarias Inalámbricas",
     "De Mesa": "Luminarias de Mesa",
