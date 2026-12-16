@@ -59,11 +59,20 @@
 
     window.addEventListener("scroll", schedulePosition, { passive: true });
     window.addEventListener("resize", schedulePosition);
+    window.addEventListener("load", schedulePosition);
+    window.addEventListener("macroled-compare-changed", schedulePosition);
+    window.addEventListener("ml-product-changed", schedulePosition);
     if ("ResizeObserver" in window) {
       var observer = new ResizeObserver(schedulePosition);
       if (boundary) observer.observe(boundary);
       if (launch) observer.observe(launch);
       if (bar) observer.observe(bar);
+      /* Cuando la ficha termina de cargar el producto, la página crece y el footer
+         baja sin que cambie el tamaño de ninguno de los nodos observados: sin esto
+         la barra queda "levantada" (calculada con el footer de la página corta)
+         hasta que el usuario hace scroll. Observar el alto del documento lo corrige. */
+      observer.observe(document.documentElement);
+      if (document.body) observer.observe(document.body);
       document.querySelectorAll("[data-floating-footer], footer, [class*='footer'], [id*='footer']").forEach(function (node) {
         observer.observe(node);
       });
