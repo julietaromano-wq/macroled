@@ -1502,12 +1502,34 @@
     return arrangeModuleGroups(copy);
   }
 
+  /* Tooltips de specs que no están en SPEC_GROUPS (datos de logística, certificados, etc.):
+     todas las filas de la ficha explican qué significan. Clave = nombre plegado. */
+  const EXTRA_SPEC_TIPS = {
+    "ean13": "Código de barras internacional (EAN-13) que identifica al producto.",
+    "modelo": "Código de modelo del producto.",
+    "caja color": "Packaging individual (caja de color) en el que se entrega el producto: contenido y medidas.",
+    "caja exterior": "Caja master de transporte: medidas, cantidad de unidades y peso bruto por caja.",
+    "caja intermedia": "Agrupación intermedia entre el producto y la caja master (por ejemplo, un blister de varias unidades).",
+    "dimensiones caja intermedia": "Medidas de la caja o agrupación intermedia.",
+    "certificado": "Certificaciones y normas que cumple el producto (por ejemplo CE, RoHS, EMC).",
+    "contenido": "Qué incluye el producto en la caja (accesorios, tornillos, etc.).",
+    "test report": "Código del informe de ensayo de laboratorio que respalda las características del producto.",
+    "apto exterior": "Indica si el producto puede instalarse a la intemperie."
+  };
+
+
   function specTipFor(key) {
     for (let i = 0; i < SPEC_GROUPS.length; i++) {
       const row = SPEC_GROUPS[i].rows.find((item) => item.key === key);
       if (row) return row.tip || "";
     }
-    return "";
+    const folded = String(key || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+    return EXTRA_SPEC_TIPS[folded] || "";
   }
 
   /* Grupos que vienen en especificaciones[] de la base. Cada producto puede
