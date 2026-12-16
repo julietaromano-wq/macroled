@@ -208,8 +208,11 @@ html.mm-scroll-lock body {
     padding: 6px;
     background: #fff;
     border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: 0 16px 40px rgba(0, 21, 43, 0.12);
+    border-radius: 10px;
+    box-shadow: 0 12px 28px rgba(10, 14, 25, 0.15);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -232,20 +235,28 @@ html.mm-scroll-lock body {
   }
   .mm-drop-panel a {
     display: block;
-    padding: 10px 12px;
-    border-radius: 8px;
-    color: var(--ink);
+    padding: 7px 12px;
+    border-radius: 7px;
+    color: #5b6472;
     font-size: 14px;
     font-weight: 500;
-    line-height: 1.2;
+    line-height: 20px;
     white-space: nowrap;
     transition: background .12s, color .12s;
   }
   .mm-drop-panel a:hover,
   .mm-drop-panel a:focus-visible {
-    background: var(--tint);
-    color: var(--tint-text);
+    background: #f1f3f6;
+    color: #16294f;
+    font-weight: 500;
     outline: none;
+  }
+  /* Si hay una página actual dentro del panel: igual que el hover + mayor peso. */
+  .mm-drop-panel a[aria-current],
+  .mm-drop-panel a.is-active {
+    background: rgb(227, 242, 253);
+    color: rgb(0, 110, 165);
+    font-weight: 600;
   }
 
   .mm-nav-actions {

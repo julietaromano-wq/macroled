@@ -672,6 +672,7 @@
     box-sizing:border-box;
     padding:6px;background:#fff;border:1px solid var(--line);border-radius:10px;
     box-shadow:0 12px 28px rgba(10,14,25,.15);
+    display:flex;flex-direction:column;gap:2px;
   }
   .sort-menu[hidden]{display:none;}
   .sort-menu-title{
@@ -680,7 +681,7 @@
   }
   .sort-option{
     width:100%;border:0;background:transparent;color:var(--ink-soft);border-radius:7px;
-    padding:7px 12px;text-align:left;font:inherit;font-size:14px;font-weight:500;cursor:pointer;
+    padding:7px 12px;text-align:left;font:inherit;font-size:14px;line-height:20px;font-weight:500;cursor:pointer;
     display:flex;align-items:center;justify-content:space-between;gap:12px;
     transition:background-color .12s,color .12s;
   }
@@ -691,13 +692,10 @@
     mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 11'%3E%3Cpath d='M1.5 5.5 5.25 9 12.5 1.5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     margin-right:2px;
   }
-  .sort-option:hover,.sort-option:focus-visible{
-    background:#f5f5f5;color:var(--ink);font-weight:600;outline:none;
-  }
-  .sort-option:hover,.sort-option:focus-visible{background:rgb(227,242,253);color:rgb(0,110,165);font-weight:500;}
-  .sort-option.active,.sort-option.active:hover,.sort-option.active:focus-visible{color:rgb(0,110,165);font-weight:600;}
-  .sort-option.active{background:transparent;}
-  .sort-option.active:hover,.sort-option.active:focus-visible{background:rgb(227,242,253);}
+  /* Estados compartidos por los 3 desplegables (Ordenar, Variante, Novedades):
+     hover = fondo gris; seleccionado = fondo celeste + texto azul + check + mayor peso. */
+  .sort-option:hover,.sort-option:focus-visible{background:#f1f3f6;color:#16294f;font-weight:500;outline:none;}
+  .sort-option.active,.sort-option.active:hover,.sort-option.active:focus-visible{background:rgb(227,242,253);color:rgb(0,110,165);font-weight:600;}
   .sort-option.active::after{opacity:1;}
   select.sort-native{
     position:absolute !important;width:1px !important;height:1px !important;
