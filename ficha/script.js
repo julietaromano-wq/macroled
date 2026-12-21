@@ -2387,7 +2387,10 @@
       ["Manual de uso", el && el.getAttribute("data-manual")],
       ["Archivo IES", el && el.getAttribute("data-ies")],
     ].forEach(([key, url]) => addSheetLink(key, url));
-    const diagramUrl = String((el && el.getAttribute("data-diagrama")) || "").trim();
+    const diagramUrls = String((el && el.getAttribute("data-diagrama")) || "")
+      .split(/[,;|]/)
+      .map((url) => url.trim())
+      .filter((url) => isValidFileUrl(url));
 
     return {
       name,
@@ -2403,7 +2406,7 @@
       highlights,
       webUrl,
       imageUrl: currentSheetImageUrl(),
-      diagramUrl: isValidFileUrl(diagramUrl) ? diagramUrl : "",
+      diagramUrls,
     };
   }
 
@@ -2672,10 +2675,12 @@
 
   async function buildTechnicalSheet() {
     const data = collectSheetData();
-    const [JsPDF, image, diagram, coresaLogo, macroledLogoWhite, macroledLogoCyan] = await Promise.all([
+    const [JsPDF, image, diagrams, coresaLogo, macroledLogoWhite, macroledLogoCyan] = await Promise.all([
       loadJsPdf(),
       loadPdfImage(data.imageUrl),
-      data.diagramUrl ? loadPdfImage(fetchableImageUrl(data.diagramUrl), 1600) : Promise.resolve(null),
+      Promise.all((data.diagramUrls || []).map((url) => loadPdfImage(fetchableImageUrl(url), 1600))).then((images) =>
+        images.filter(Boolean)
+      ),
       loadSvgImage(CORESA_LOGO_URL),
       macroledLogoImage("#ffffff", "#00b1eb"),
       macroledLogoImage("#00b1eb", "#ffffff"),
@@ -2888,22 +2893,28 @@
     }
     data.groups.forEach((group) => drawSpecTable(group.title, group.rows));
     if (data.commercial.length) drawSpecTable("Información comercial", data.commercial);
-    if (diagram) {
+    if (diagrams.length) {
       const barH = 7;
-      const ratio = diagram.w / diagram.h || 1;
-      let drawH = contentW / ratio;
       const maxH = Math.min(150, footerTop - 30 - barH - 6);
-      if (drawH > maxH) drawH = maxH;
-      ensure(barH + drawH + 6);
-      doc.setFillColor(PDF_CYAN[0], PDF_CYAN[1], PDF_CYAN[2]);
-      doc.rect(margin, state.y, contentW, barH, "F");
-      doc.setTextColor(255, 255, 255);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(10);
-      doc.text("Diagramas de conexión", margin + 2.2, state.y + 4.8);
-      state.y += barH + 3;
-      placePdfImage(doc, diagram, margin, state.y, contentW, drawH);
-      state.y += drawH + 6;
+      const paintDiagramBar = () => {
+        doc.setFillColor(PDF_CYAN[0], PDF_CYAN[1], PDF_CYAN[2]);
+        doc.rect(margin, state.y, contentW, barH, "F");
+        doc.setTextColor(255, 255, 255);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        doc.text("Diagramas de conexión", margin + 2.2, state.y + 4.8);
+        state.y += barH + 3;
+      };
+      diagrams.forEach((diagram, index) => {
+        const ratio = diagram.w / diagram.h || 1;
+        let drawH = contentW / ratio;
+        if (drawH > maxH) drawH = maxH;
+        const pagesBefore = doc.getNumberOfPages();
+        ensure((index === 0 ? barH + 3 : 0) + drawH + 6);
+        if (index === 0 || doc.getNumberOfPages() !== pagesBefore) paintDiagramBar();
+        placePdfImage(doc, diagram, margin, state.y, contentW, drawH);
+        state.y += drawH + 6;
+      });
     }
     if (data.links.length) drawSpecTable("Enlaces", data.links);
     paintFooters();
