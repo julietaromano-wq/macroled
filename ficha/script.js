@@ -2146,7 +2146,7 @@
   function galleryImageUrls() {
     const urls = [];
     GALLERY.forEach((item) => {
-      if (!item || item.type !== "image" || !item.full) return;
+      if (!item || item.type !== "image" || !item.full || item.kind === "diagram") return;
       if (urls.indexOf(item.full) === -1) urls.push(item.full);
     });
     return urls;
@@ -2300,11 +2300,32 @@
 
   function currentSheetImageUrl() {
     const current = GALLERY[activeIndex];
-    if (current && !isVideoType(current.type)) return current.full || current.display || "";
-    const photo = GALLERY.find((g) => g && !isVideoType(g.type));
+    if (current && !isVideoType(current.type) && current.kind !== "diagram") return current.full || current.display || "";
+    const photo = GALLERY.find((g) => g && !isVideoType(g.type) && g.kind !== "diagram");
     if (photo) return photo.full || photo.display || "";
     if (heroItem) return (heroItem.getAttribute("data-image") || "").trim();
     return "";
+  }
+
+  function diagramUrlsFrom(raw) {
+    return String(raw || "")
+      .split(/[,;|]/)
+      .map((url) => url.trim())
+      .filter((url) => isValidFileUrl(url));
+  }
+
+  function markDiagramGalleryItems(diagrams, name) {
+    if (!diagrams.length) return;
+    const wanted = new Set(diagrams);
+    let count = 0;
+    GALLERY.forEach((item) => {
+      if (!item || !wanted.has(item.full)) return;
+      count += 1;
+      item.kind = "diagram";
+      const label = diagrams.length > 1 ? "Diagrama de conexión " + count : "Diagrama de conexión";
+      item.alt = name ? name + " — " + label : label;
+    });
+    renderThumbs();
   }
 
   function loadPdfImage(url, maxSide) {
@@ -2387,10 +2408,7 @@
       ["Manual de uso", el && el.getAttribute("data-manual")],
       ["Archivo IES", el && el.getAttribute("data-ies")],
     ].forEach(([key, url]) => addSheetLink(key, url));
-    const diagramUrls = String((el && el.getAttribute("data-diagrama")) || "")
-      .split(/[,;|]/)
-      .map((url) => url.trim())
-      .filter((url) => isValidFileUrl(url));
+    const diagramUrls = diagramUrlsFrom(el && el.getAttribute("data-diagrama"));
 
     return {
       name,
@@ -3672,6 +3690,7 @@
     document.title = `${name} — MACROLED`;
 
     const images = multiimage.length ? multiimage.slice() : image ? [image] : [];
+    const diagrams = diagramUrlsFrom(el.getAttribute("data-diagrama"));
     const media = [];
     images.forEach((u) => {
       if (u && !media.includes(u)) media.push(u);
@@ -3679,7 +3698,11 @@
     videos.forEach((v) => {
       if (v && !media.includes(v)) media.push(v);
     });
+    diagrams.forEach((u) => {
+      if (u && !media.includes(u)) media.push(u);
+    });
     setGallery(media, name, { poster: videoPoster });
+    markDiagramGalleryItems(diagrams, name);
     if (videos.length && !GALLERY.some((g) => isVideoType(g.type))) {
       console.warn("[galeria] data-video presente pero no entró a la galería", videos);
     }
