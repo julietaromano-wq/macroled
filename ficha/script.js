@@ -2678,7 +2678,7 @@
     const [JsPDF, image, diagrams, coresaLogo, macroledLogoWhite, macroledLogoCyan] = await Promise.all([
       loadJsPdf(),
       loadPdfImage(data.imageUrl),
-      Promise.all((data.diagramUrls || []).map((url) => loadPdfImage(fetchableImageUrl(url), 1600))).then((images) =>
+      Promise.all((data.diagramUrls || []).map((url) => loadDiagramImage(url))).then((images) =>
         images.filter(Boolean)
       ),
       loadSvgImage(CORESA_LOGO_URL),
@@ -3094,6 +3094,10 @@
         setPdfTriggerBusy(trigger, false);
       });
   });
+
+  function loadDiagramImage(url) {
+    return loadPdfImage(url, 1600).then((image) => image || loadPdfImage(fetchableImageUrl(url), 1600));
+  }
 
   function fetchableImageUrl(url) {
     try {
