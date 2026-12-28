@@ -821,7 +821,7 @@
     position:relative;
     width:156px;height:156px;
     border-radius:12px;
-    background:#f0efef;
+    background:radial-gradient(circle at 50% 50%, #dcdcdc 0%, #e8e8e8 36%, #f0efef 70%);
     display:flex;align-items:center;justify-content:center;
     overflow:hidden;
     min-height:156px;
@@ -901,7 +901,7 @@
   .card:hover{transform:translateY(-3px);}
   .card .media{
     position:relative;aspect-ratio:1/1;
-    border-radius:.75rem;background:#f0efef;
+    border-radius:.75rem;background:radial-gradient(circle at 50% 50%, #dcdcdc 0%, #e8e8e8 36%, #f0efef 70%);
     display:flex;align-items:center;justify-content:center;overflow:hidden;
     margin:0;min-height:0;
     transition:background-color .25s ease;
@@ -2621,7 +2621,7 @@ body.assistant-open > #aiLaunch.ai-launch{
   aspect-ratio:1 / 1 !important;
   width:100% !important;
   border-radius:.75rem !important;
-  background:#f0efef !important;
+  background:radial-gradient(circle at 50% 50%, #dcdcdc 0%, #e8e8e8 36%, #f0efef 70%) !important;
   display:flex !important;
   align-items:center !important;
   justify-content:center !important;
@@ -2634,6 +2634,9 @@ body.assistant-open > #aiLaunch.ai-launch{
 }
 #macroled-productos .card:hover .media{
   background:#e6f8ff !important;
+}
+#macroled-productos .grid.list .media-frame{
+  background:radial-gradient(circle at 50% 50%, #dcdcdc 0%, #e8e8e8 36%, #f0efef 70%) !important;
 }
 #macroled-productos .grid.list .card:hover .media-frame{
   background:#e6f8ff !important;

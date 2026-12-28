@@ -1887,6 +1887,19 @@
       .replace(/[\u0300-\u036f]/g, "");
   }
 
+  /* Blanco/Negro siguen con el círculo de siempre. Si el acabado es Mate, igual.
+     Brillante parte el círculo en diagonal: tono puro y otro un poco más claro. */
+  function bodyColorSwatch(value) {
+    const key = normKey(value);
+    if (COLOR_SWATCH[key]) return COLOR_SWATCH[key];
+    const brillante = /\bbrillante\b/.test(key);
+    const base = key.replace(/\b(brillante|mate)\b/g, " ").replace(/\s+/g, " ").trim();
+    if (!base) return "";
+    if (brillante && base === "negro") return "linear-gradient(135deg,#000000 0 50%,#3d3d3d 50% 100%)";
+    if (brillante && base === "blanco") return "linear-gradient(135deg,#ffffff 0 50%,#d9d9d9 50% 100%)";
+    return COLOR_SWATCH[base] || "";
+  }
+
   /* Specs que describen el color de la luz (no el del cuerpo del artefacto). */
   const TEMP_SPEC_KEYS = new Set(["Temperatura del color", "Tipo de luz"]);
 
@@ -2019,8 +2032,36 @@
       .replace(/(^-|-$)/g, "");
   }
 
+  function colorFinishRank(value) {
+    const key = normKey(value);
+    if (/\bbrillante\b/.test(key)) return 0;
+    if (/\bmate\b/.test(key)) return 1;
+    return -1;
+  }
+
+  function colorBaseKey(value) {
+    return normKey(value).replace(/\b(brillante|mate)\b/g, " ").replace(/\s+/g, " ").trim();
+  }
+
   function variantSort(a, b) {
     const colorOrder = ["blanco", "negro", "gris", "plata", "platil", "rojo", "verde", "azul", "bronce", "cobre"];
+    const finishA = colorFinishRank(a);
+    const finishB = colorFinishRank(b);
+    if (finishA !== -1 || finishB !== -1) {
+      if (finishA !== finishB) {
+        if (finishA === -1) return 1;
+        if (finishB === -1) return -1;
+        return finishA - finishB;
+      }
+      const baseA = colorOrder.indexOf(colorBaseKey(a));
+      const baseB = colorOrder.indexOf(colorBaseKey(b));
+      if (baseA !== -1 || baseB !== -1) {
+        if (baseA === -1) return 1;
+        if (baseB === -1) return -1;
+        if (baseA !== baseB) return baseA - baseB;
+      }
+      return String(a).localeCompare(String(b), "es");
+    }
     const ia = colorOrder.indexOf(normKey(a));
     const ib = colorOrder.indexOf(normKey(b));
     if (ia !== -1 || ib !== -1) {
@@ -3490,7 +3531,7 @@
         if (values.length <= 1) return;
         const swatchFor = (value) => {
           if (isTempDim) return TEMP_SWATCH[tempCategory(value)] || "";
-          if (isBodyColorDim) return COLOR_SWATCH[normKey(value)] || "";
+          if (isBodyColorDim) return bodyColorSwatch(value);
           return "";
         };
         html += renderChipGroup(
@@ -3679,7 +3720,7 @@
       const dot = eanWrap.previousElementSibling;
       if (dot && dot.classList.contains("dot")) dot.hidden = !ean13;
     }
-    setText("#ficha-lead", description);
+    setText("#ficha-lead", description ? description.toLocaleUpperCase("es") : description);
     if (macro || family) {
       setText("#ficha-eyebrow", [macro, family].filter(Boolean).join(" · "));
     }
@@ -5116,7 +5157,7 @@
     setSheetText("ficha-name", name);
     setSheetText("ficha-sku", sku);
     setSheetText("ficha-ean", ean13);
-    setSheetText("ficha-lead", description);
+    setSheetText("ficha-lead", description ? description.toLocaleUpperCase("es") : description);
     setSheetText("ficha-eyebrow", [macro, family].filter(Boolean).join(" · "));
     forcedSheetUrl = absoluteProductUrl(doc);
     if (isFocusRackSku(sku)) {
