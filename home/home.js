@@ -62,9 +62,9 @@
     manualCategories: MANUAL_CATEGORIES,
     typesense: {
       host: "https://typesense.coresagroup.com",
-      apiKey: "g0oiNYY8THGuU9jnCsvqIH1X9HtvYRCR",
-      collection: "Macroled_Prueba",
-      queryBy: "nombre_typesense,descripcion"
+      apiKey: "wpbpJ1lMSHi0ZZlB9CHY1fktyn2LqzLJ",
+      collection: "macroled",
+      queryBy: "nombre,descripcion"
     },
     tabs: {
       interior: {
@@ -333,6 +333,18 @@
     const state=buildDiscontinuoBadge(doc)||buildNuevoBadge(doc),smart=buildSmartBadge(doc,!!state);
     return state||smart?`<div class="media-badges-row">${state}${smart}</div>`:"";
   }
+  /* Solo productos publicados (y uno por producto, sin variantes ocultas). */
+  const BASE_FILTER="tipo_registro:=producto && es_principal:true && publicar:=true";
+  /* La colección "macroled" nombra algunos campos distinto de como los lee la card. */
+  function adaptHits(data){
+    (data.hits||[]).forEach(hit=>{
+      const d=hit.document||{};
+      d.nombre_typesense=d.nombre_typesense||d.nombre;
+      if(!d.multiimagen) d.multiimagen=d.multiimage?.length?d.multiimage:(d.imagen?[d.imagen]:[]);
+      [1,2,3].forEach(n=>{d["attr"+n]=d["attr"+n]||d["attr_"+n]});
+    });
+    return data;
+  }
   const filterValue=value=>String(value??"").replace(/`/g,"\\`");
   const shuffled=items=>{const copy=[...items];for(let index=copy.length-1;index>0;index--){const swap=Math.floor(Math.random()*(index+1));[copy[index],copy[swap]]=[copy[swap],copy[index]]}return copy};
   function pickRandomByField(hits,field,count){
@@ -392,10 +404,10 @@
   async function fetchProducts(field,value,count,filters){
     const cfg=window.MACROLED_HOME_CONFIG.typesense;
     if(!cfg.host||!cfg.apiKey||!cfg.collection) throw new Error("Configuración Typesense incompleta");
-    const filterBy=buildFilter(field,value,filters);
+    const filterBy=`${BASE_FILTER} && ${buildFilter(field,value,filters)}`;
     const key=[filterBy,count].join("|");if(cache.has(key)) return cache.get(key);
-    const params=new URLSearchParams({q:"*",query_by:cfg.queryBy||"nombre_typesense,descripcion",filter_by:filterBy,per_page:String(count),page:"1"});
-    const request=fetch(`${cfg.host}/collections/${encodeURIComponent(cfg.collection)}/documents/search?${params}`,{headers:{"X-TYPESENSE-API-KEY":cfg.apiKey}}).then(async res=>{if(!res.ok) throw new Error(`Typesense ${res.status}: ${await res.text()}`);return res.json()}).catch(error=>{cache.delete(key);throw error});
+    const params=new URLSearchParams({q:"*",query_by:cfg.queryBy||"nombre,descripcion",filter_by:filterBy,per_page:String(count),page:"1"});
+    const request=fetch(`${cfg.host}/collections/${encodeURIComponent(cfg.collection)}/documents/search?${params}`,{headers:{"X-TYPESENSE-API-KEY":cfg.apiKey}}).then(async res=>{if(!res.ok) throw new Error(`Typesense ${res.status}: ${await res.text()}`);return adaptHits(await res.json())}).catch(error=>{cache.delete(key);throw error});
     cache.set(key,request);return request;
   }
   function cardTemplate(doc){
@@ -427,7 +439,7 @@
     try{const data=await fetchProducts(field,value,fetchCount,filters);if(!data.hits?.length){grid.innerHTML=`<div class="ml-product-state">No hay productos para “${escapeHTML(label)}”.</div>`;return}const hits=sortByCatalogOrder(pickRandomByField(data.hits,randomizeBy,count));grid.innerHTML=hits.map(hit=>cardTemplate(hit.document)).join("");wireCarousels(grid);const block=grid.closest(".ml-products-block");if(block)window.MacroledFeatured?.setupTrackControls(block,grid,{mobileOnly:true})}catch(error){console.error(`Macroled Home · Error consultando Typesense (${buildFilter(field,value,filters)})`,error);grid.innerHTML=`<div class="ml-product-state">No se pudieron cargar los productos. Verificá la configuración de Typesense y que “${escapeHTML(label)}” exista.</div>`}finally{grid.setAttribute("aria-busy","false")}
   }
   function init(root=document){root.querySelectorAll(".ml-product-grid:not([data-products-ready])").forEach(grid=>{grid.dataset.productsReady="true";renderGrid(grid)})}
-  window.MacroledProducts={init,parseImages,mergeVariantValue,buildSpecs,cardTemplate,loadingSkeletons,wireCarousels,pickRandomByField,sortByCatalogOrder};
+  window.MacroledProducts={init,baseFilter:BASE_FILTER,adaptHits,parseImages,mergeVariantValue,buildSpecs,cardTemplate,loadingSkeletons,wireCarousels,pickRandomByField,sortByCatalogOrder};
 })(window);
 
 /* ===== featured ===== */
@@ -444,15 +456,15 @@
     const cfg = window.MACROLED_HOME_CONFIG.typesense;
     const params = new URLSearchParams({
       q: "*",
-      query_by: cfg.queryBy || "nombre_typesense,descripcion",
-      filter_by: `${FEATURED_FIELD}:=[${FEATURED_GROUPS.join(",")}]`,
+      query_by: cfg.queryBy || "nombre,descripcion",
+      filter_by: `${window.MacroledProducts.baseFilter} && ${FEATURED_FIELD}:=[${FEATURED_GROUPS.join(",")}]`,
       per_page: String(FEATURED_COUNT),
       page: "1"
     });
     const url = `${cfg.host}/collections/${encodeURIComponent(cfg.collection)}/documents/search?${params}`;
     const response = await fetch(url, { headers: { "X-TYPESENSE-API-KEY": cfg.apiKey } });
     if (!response.ok) throw new Error(`Typesense ${response.status}: ${await response.text()}`);
-    return response.json();
+    return window.MacroledProducts.adaptHits(await response.json());
   }
 
   function featuredGroup(document) {
