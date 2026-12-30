@@ -3601,11 +3601,18 @@
     if (!candidates.length) return null;
     if (candidates.length === 1) return candidates[0];
 
+    /* Desempate por modelo: con el mismo color puede haber dos productos distintos en
+       el grupo (Roma "Toma Doble" y "Toma + USB"). El acabado no cuenta como modelo. */
+    const modelOf = (el) =>
+      normKey(el.getAttribute("data-name")).replace(/\b(mate|brillante)\b/g, "").replace(/\s+/g, " ").trim();
+    const currentModel = modelOf(heroItem);
+
     let best = candidates[0];
     let bestScore = -1;
     candidates.forEach((el) => {
       const specs = parseSpecs(el);
-      let score = 0;
+      /* menos de 1 punto: solo decide cuando los ejes empatan */
+      let score = modelOf(el) === currentModel ? 0.5 : 0;
       dimensionKeys.forEach((k) => {
         if (k !== desiredKey && (specs[k] || "").trim() === (currentSpecs[k] || "").trim()) score++;
       });
