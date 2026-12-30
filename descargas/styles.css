@@ -323,6 +323,8 @@
   .card-catalogo .media img{width:84%;height:84%;}
   .card .media .file-icon{color:#b9c0c9;display:flex;align-items:center;justify-content:center;}
   .card .media .file-icon svg{width:38px;height:38px;}
+  .search-match{padding:0 .04em;border-radius:2px;background:#f7e4bd;color:inherit;font:inherit;}
+
   .badge-nuevo{position:absolute;top:.7rem;right:.7rem;background:#ffe8ad;color:#7a5b06;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:700;z-index:2;}
 
   .card-body{padding:.85rem .15rem .15rem;display:flex;flex-direction:column;flex:1;min-width:0;}
@@ -1709,13 +1711,15 @@ select.sort-native{
 }
 .card-sku{
   margin:0;
-  font-size:11px;
+  font-size:12px;
   font-weight:500;
   line-height:1.35;
   letter-spacing:.01em;
 }
-.card-sku-label{color:#4f5a68;}
-.card-sku-value{color:#141821;}
+.card-sku{color:#747474;}
+.card-sku .search-match{color:#141821;}
+@media (max-width:1024px){.card-sku{font-size:11px;}}
+@media (max-width:640px){.card-sku{font-size:10px;}}
 .copy-sku{
   position:relative;
   display:inline-flex !important;

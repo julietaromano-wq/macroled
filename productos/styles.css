@@ -1084,7 +1084,7 @@
   }
   .card-sku{
     margin:0;
-    font-size:13px;
+    font-size:12px;
     font-weight:500;
     line-height:1.35;
     letter-spacing:.01em;
@@ -1092,8 +1092,8 @@
   }
   .search-match{
     padding:0 .08em;
-    border-radius:3px;
-    background:#fff1a8;
+    border-radius:2px;
+    background:#f7e4bd;
     color:inherit;
     font:inherit;
   }
@@ -2978,12 +2978,13 @@ body.assistant-open > #aiLaunch.ai-launch{
 }
 #macroled-productos .card-sku{
   margin:0 !important;
-  font-size:13px !important;
+  font-size:12px !important;
   font-weight:500 !important;
   line-height:1.35 !important;
   letter-spacing:.01em !important;
   color:#747474 !important;
 }
+#macroled-productos .card-sku .search-match{color:#141821 !important;}
 #macroled-productos .copy-sku{
   position:relative !important;
   display:inline-flex !important;
@@ -4813,7 +4814,7 @@ body.assistant-open #macroled-productos .ai-launch{
 }
 #macroled-productos .glossary .glossary-empty{color:#c5cad1;font-weight:500;}
 #macroled-productos .glossary .search-match{
-  background:#fff3bf;
+  background:#f7e4bd;
   color:inherit;
   padding:0 1px;
   border-radius:2px;
@@ -4903,16 +4904,20 @@ body.assistant-open #macroled-productos .ai-launch{
   #macroled-productos{overflow-x:hidden;}
 }
 
+/* SKU: 12px en escritorio, 11px en tablet y 10px en celular (abajo). */
+@media (max-width:1024px){
+  #macroled-productos .card-sku{font-size:11px !important;}
+}
+
 /* Card de producto en mobile: nombre 14px (mismo peso), valores de atributos y SKU 12px. */
 @media (max-width:640px){
   #macroled-productos .card-title,
   #macroled-productos .grid.list .card-title{font-size:14px !important;}
-  #macroled-productos .spec .val,
-  #macroled-productos .card-sku{font-size:12px !important;}
+  #macroled-productos .spec .val{font-size:12px !important;}
 }
 /* Jerarquia: nombre y valores mandan; el SKU queda como dato secundario. */
 @media (max-width:640px){
-  #macroled-productos .card-sku{font-size:11px !important;font-weight:400 !important;}
+  #macroled-productos .card-sku{font-size:10px !important;font-weight:400 !important;}
   #macroled-productos .spec .spec-label,
   #macroled-productos .spec b{font-size:11px !important;}
 }

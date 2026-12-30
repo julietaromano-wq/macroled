@@ -719,7 +719,10 @@ const COMPARE_MAX = window.MacroledCompare ? window.MacroledCompare.MAX : 3;
 // página, independiente de cualquier filtro aplicado
 let macrofamiliaOptions = [];
 
-let potenciaBounds = { min: 0, max: 1800 };
+/* Mínimo y máximo de potencia de los productos que dejan los demás filtros.
+   null = ningún producto del contexto tiene potencia (el filtro se oculta).
+   En state, potenciaMin / potenciaMax en null significa "sin límite elegido". */
+let potenciaBounds = null;
 let potenciaRangeTimer = null;
 
 /* El switch Smart arma un índice de SKU porque también necesita saber
@@ -731,16 +734,33 @@ let smartIndexLoaded = false;
 let smartAvailableInSearchResults = false;
 
 function isPotenciaRangeActive(min, max){
-  if(min == null || max == null) return false;
-  return min > potenciaBounds.min || max < potenciaBounds.max;
+  return min != null || max != null;
 }
 
 function potenciaFilterClause(min, max){
-  if(!isPotenciaRangeActive(min, max)) return null;
   const parts = [];
-  if(min > potenciaBounds.min) parts.push(`${POTENCIA_RAW_FIELD}:>=${min}`);
-  if(max < potenciaBounds.max) parts.push(`${POTENCIA_RAW_FIELD}:<=${max}`);
+  if(min != null) parts.push(`${POTENCIA_RAW_FIELD}:>=${min}`);
+  if(max != null) parts.push(`${POTENCIA_RAW_FIELD}:<=${max}`);
   return parts.length ? parts.join(" && ") : null;
+}
+
+function hasPotenciaRange(min, max){
+  if(!potenciaBounds) return false;
+  return potenciaBounds.max > potenciaBounds.min || isPotenciaRangeActive(min, max);
+}
+
+function potenciaRangeLabel(min, max){
+  const low = min ?? potenciaBounds?.min;
+  const high = max ?? potenciaBounds?.max;
+  if(low == null) return `Hasta ${high}W`;
+  if(high == null) return `Desde ${low}W`;
+  return `${low}W – ${high}W`;
+}
+
+/* true si la selección no toca ningún producto del contexto actual. */
+function isPotenciaOutOfContext(min, max){
+  if(!potenciaBounds) return isPotenciaRangeActive(min, max);
+  return (min != null && min > potenciaBounds.max) || (max != null && max < potenciaBounds.min);
 }
 
 function isSmartYesValue(value){
@@ -894,42 +914,40 @@ function appendSmartSwitchFacet(panel){
   panel.appendChild(group);
 }
 
-function ensurePotenciaSelectionDefaults(){
-  if(state.potenciaMin == null) state.potenciaMin = potenciaBounds.min;
-  if(state.potenciaMax == null) state.potenciaMax = potenciaBounds.max;
-  if(state.pendingPotenciaMin == null) state.pendingPotenciaMin = state.potenciaMin;
-  if(state.pendingPotenciaMax == null) state.pendingPotenciaMax = state.potenciaMax;
-}
-
 function resetPotenciaRange(){
-  state.potenciaMin = potenciaBounds.min;
-  state.potenciaMax = potenciaBounds.max;
-  state.pendingPotenciaMin = potenciaBounds.min;
-  state.pendingPotenciaMax = potenciaBounds.max;
+  state.potenciaMin = null;
+  state.potenciaMax = null;
+  state.pendingPotenciaMin = null;
+  state.pendingPotenciaMax = null;
 }
 
-async function loadPotenciaOptions(){
-  const params = new URLSearchParams({
-    q: "*",
-    query_by: "sku",
-    filter_by: `${BASE_FILTER} && ${POTENCIA_RAW_FIELD}:>0`,
-    sort_by: `${POTENCIA_RAW_FIELD}:desc`,
-    include_fields: POTENCIA_RAW_FIELD,
-    per_page: "1"
-  });
-  try{
-    const res = await fetch(`${TS_HOST}/collections/${COLLECTION}/documents/search?${params.toString()}`, {
-      headers: { "X-TYPESENSE-API-KEY": TS_API_KEY }
+/* filterParts: los filtros activos SIN el de potencia. */
+async function loadPotenciaBounds(filterParts, signal){
+  const edge = async direction => {
+    const params = new URLSearchParams({
+      q: state.query || "*",
+      query_by: "nombre_typesense,sku,descripcion",
+      filter_by: [...filterParts, `${POTENCIA_RAW_FIELD}:>0`].join(" && "),
+      sort_by: `${POTENCIA_RAW_FIELD}:${direction}`,
+      include_fields: POTENCIA_RAW_FIELD,
+      per_page: "1",
+      page: "1"
     });
-    if(!res.ok) return;
+    const res = await typesenseDocumentsSearch(params, signal);
+    if(!res.ok) throw new Error(`Typesense ${res.status}`);
     const data = await res.json();
-    const watts = Number((data.hits || [])[0]?.document?.[POTENCIA_RAW_FIELD]);
-    if(Number.isFinite(watts) && watts > 0){
-      potenciaBounds = { min: 0, max: Math.ceil(watts) + 100 };
-    }
-    ensurePotenciaSelectionDefaults();
+    return Number((data.hits || [])[0]?.document?.[POTENCIA_RAW_FIELD]);
+  };
+  try{
+    const [min, max] = await Promise.all([edge("asc"), edge("desc")]);
+    potenciaBounds = Number.isFinite(min) && Number.isFinite(max)
+      ? { min: Math.max(1, Math.floor(min)), max: Math.max(1, Math.ceil(max)) }
+      : null;
+    return true;
   }catch(err){
+    if(err && err.name === "AbortError") throw err;
     console.error("No se pudo cargar el rango de potencias:", err);
+    return false;
   }
 }
 
@@ -1345,13 +1363,20 @@ async function searchTypesense(){
       }
     }
   }
-  const potClause = potenciaFilterClause(state.potenciaMin, state.potenciaMax);
-  if(potClause){
-    filterParts.push(potClause);
-  }
   const smartClause = smartFilterClause(state.smartOnly);
   if(smartClause){
     filterParts.push(smartClause);
+  }
+  try{
+    const boundsLoaded = await loadPotenciaBounds(filterParts, signal);
+    if(boundsLoaded && isPotenciaOutOfContext(state.potenciaMin, state.potenciaMax)) resetPotenciaRange();
+  }catch(err){
+    if(err.name === "AbortError") return null;
+    throw err;
+  }
+  const potClause = potenciaFilterClause(state.potenciaMin, state.potenciaMax);
+  if(potClause){
+    filterParts.push(potClause);
   }
   const params = new URLSearchParams({
     q: state.query || "*",
@@ -1455,6 +1480,9 @@ async function searchTypesense(){
 function potenciaRangeHtml(minVal, maxVal){
   const absMin = potenciaBounds.min;
   const absMax = potenciaBounds.max;
+  const clamp = v => Math.max(absMin, Math.min(absMax, v));
+  minVal = clamp(minVal ?? absMin);
+  maxVal = clamp(maxVal ?? absMax);
   const span = Math.max(absMax - absMin, 1);
   const left = ((minVal - absMin) / span) * 100;
   const right = ((absMax - maxVal) / span) * 100;
@@ -1510,12 +1538,15 @@ function wirePotenciaRange(root, { pending, onCommit }){
     max = Math.max(absMin, Math.min(absMax, Math.round(max)));
     if(min > max){ const t = min; min = max; max = t; }
     paint(min, max);
+    // En el extremo del rango no hay límite elegido.
+    const low = min > absMin ? min : null;
+    const high = max < absMax ? max : null;
     if(pending){
-      state.pendingPotenciaMin = min;
-      state.pendingPotenciaMax = max;
+      state.pendingPotenciaMin = low;
+      state.pendingPotenciaMax = high;
     } else {
-      state.potenciaMin = min;
-      state.potenciaMax = max;
+      state.potenciaMin = low;
+      state.potenciaMax = high;
     }
     if(commit) onCommit();
   }
@@ -1553,9 +1584,9 @@ function wirePotenciaRange(root, { pending, onCommit }){
 }
 
 function appendPotenciaRangeFacet(panel, pending){
-  ensurePotenciaSelectionDefaults();
   const minVal = pending ? state.pendingPotenciaMin : state.potenciaMin;
   const maxVal = pending ? state.pendingPotenciaMax : state.potenciaMax;
+  if(!hasPotenciaRange(minVal, maxVal)) return;
   const group = document.createElement("div");
   group.className = "facet-group" + (state.collapsed.potencia ? " collapsed" : "");
   group.innerHTML = `
@@ -1933,7 +1964,7 @@ function renderChips(){
   // Familia no tiene chip: se sale volviendo desde el breadcrumb / título
   state.selected.categoria.forEach(v => chips.push({ field: "categoria", value: v }));
   if(isPotenciaRangeActive(state.potenciaMin, state.potenciaMax)){
-    chips.push({ field: "potencia_range", value: `${state.potenciaMin}W – ${state.potenciaMax}W` });
+    chips.push({ field: "potencia_range", value: potenciaRangeLabel(state.potenciaMin, state.potenciaMax) });
   }
   if(state.smartOnly){
     chips.push({ field: "smart", value: "Smart" });
@@ -3814,7 +3845,6 @@ function syncPendingFromCommitted(){
   Object.keys(state.pending).forEach(f => { state.pending[f] = new Set(state.selected[f]); });
   coerceColorSelection(state.pending.color);
   state.pendingSortBy = state.sortBy;
-  ensurePotenciaSelectionDefaults();
   state.pendingPotenciaMin = state.potenciaMin;
   state.pendingPotenciaMax = state.potenciaMax;
   state.pendingSmartOnly = state.smartOnly;
@@ -3823,7 +3853,7 @@ function syncPendingFromCommitted(){
 function fmnSummary(field){
   if(field === "potencia"){
     if(!isPotenciaRangeActive(state.pendingPotenciaMin, state.pendingPotenciaMax)) return "";
-    return `${state.pendingPotenciaMin}W – ${state.pendingPotenciaMax}W`;
+    return potenciaRangeLabel(state.pendingPotenciaMin, state.pendingPotenciaMax);
   }
   const set = state.pending[field];
   if(!set || !set.size) return "";
@@ -3861,6 +3891,7 @@ function renderMobileFilters(facetCounts){
     if(field === "categoria" && (!hasFamilia || !state.pending.subfamilia.size)) return;
     if((field === "familia" || field === "subfamilia" || field === "categoria") && !activeMacro) return;
     if(field === "potencia"){
+      if(!hasPotenciaRange(state.pendingPotenciaMin, state.pendingPotenciaMax)) return;
       rows.push({ field, label: FMN_LABELS[field], summary: fmnSummary(field), counts: [] });
       return;
     }
@@ -4001,11 +4032,19 @@ async function updatePendingResultsCount(){
       }
     }
   }
-  const potClause = potenciaFilterClause(state.pendingPotenciaMin, state.pendingPotenciaMax);
-  if(potClause) filterParts.push(potClause);
   if(state.pendingSmartOnly) await loadSmartSkuOptions();
   const smartClause = smartFilterClause(state.pendingSmartOnly);
   if(smartClause) filterParts.push(smartClause);
+  // El rango de potencia acompaña lo que se va eligiendo en el drawer.
+  if(await loadPotenciaBounds(filterParts)){
+    if(isPotenciaOutOfContext(state.pendingPotenciaMin, state.pendingPotenciaMax)){
+      state.pendingPotenciaMin = null;
+      state.pendingPotenciaMax = null;
+    }
+    renderMobileFilters();
+  }
+  const potClause = potenciaFilterClause(state.pendingPotenciaMin, state.pendingPotenciaMax);
+  if(potClause) filterParts.push(potClause);
   const params = new URLSearchParams({ q: state.query || "*", query_by: "nombre_typesense,sku,descripcion", per_page: "1", page: "1" });
   if(filterParts.length) params.set("filter_by", filterParts.join(" && "));
   try{
@@ -4161,7 +4200,7 @@ function openDetailScreen(field){
     fmnWireCheckboxRows(bodyEl, "subfamilia");
   } else if(field === "potencia"){
     titleEl.textContent = "Potencia";
-    ensurePotenciaSelectionDefaults();
+    if(!potenciaBounds) return;
     bodyEl.innerHTML = potenciaRangeHtml(state.pendingPotenciaMin, state.pendingPotenciaMax);
     wirePotenciaRange(bodyEl.querySelector(".potencia-range"), {
       pending: true,
@@ -4210,7 +4249,6 @@ const URL_FILTER_KEYS = [
   ["dimerizable", "dimerizable"]
 ];
 let skipUrlSync = false;
-let pendingUrlPotencia = null; // { min, max } hasta que carguen los bounds
 
 function clearSelectedFilters(){
   Object.keys(state.selected).forEach(k => state.selected[k].clear());
@@ -4240,13 +4278,7 @@ function applyStateFromURL(){
   }
   const params = new URLSearchParams(search.charAt(0) === "?" ? search.slice(1) : search);
   clearSelectedFilters();
-  // No usar resetPotenciaRange() acá: los bounds todavía pueden ser el
-  // placeholder 0–1800 y eso deja el slider “activo” al cargar el index.
-  state.potenciaMin = null;
-  state.potenciaMax = null;
-  state.pendingPotenciaMin = null;
-  state.pendingPotenciaMax = null;
-  pendingUrlPotencia = null;
+  resetPotenciaRange();
   state.smartOnly = false;
   state.pendingSmartOnly = false;
 
@@ -4278,43 +4310,16 @@ function applyStateFromURL(){
     syncSortDropdown();
   }
 
-  const potMin = params.get("pot_min");
-  const potMax = params.get("pot_max");
-  if(potMin != null || potMax != null){
-    const min = potMin != null ? Number(potMin) : null;
-    const max = potMax != null ? Number(potMax) : null;
-    pendingUrlPotencia = {
-      min: Number.isFinite(min) ? min : null,
-      max: Number.isFinite(max) ? max : null
-    };
-    if(pendingUrlPotencia.min != null) state.potenciaMin = pendingUrlPotencia.min;
-    if(pendingUrlPotencia.max != null) state.potenciaMax = pendingUrlPotencia.max;
-  }
+  ["potenciaMin", "potenciaMax"].forEach((key, i) => {
+    const raw = params.get(i ? "pot_max" : "pot_min");
+    const watts = raw == null || raw === "" ? NaN : Number(raw);
+    if(Number.isFinite(watts)) state[key] = watts;
+  });
 
   const smartParam = (params.get("smart") || "").trim().toLowerCase()
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   state.smartOnly = smartParam === "1" || smartParam === "si" || smartParam === "true" || smartParam === "yes";
   state.pendingSmartOnly = state.smartOnly;
-}
-
-function applyPendingUrlPotencia(){
-  if(!pendingUrlPotencia) return false;
-  ensurePotenciaSelectionDefaults();
-  if(pendingUrlPotencia.min != null){
-    state.potenciaMin = Math.max(potenciaBounds.min, Math.min(potenciaBounds.max, pendingUrlPotencia.min));
-  }
-  if(pendingUrlPotencia.max != null){
-    state.potenciaMax = Math.max(potenciaBounds.min, Math.min(potenciaBounds.max, pendingUrlPotencia.max));
-  }
-  if(state.potenciaMin > state.potenciaMax){
-    const t = state.potenciaMin;
-    state.potenciaMin = state.potenciaMax;
-    state.potenciaMax = t;
-  }
-  state.pendingPotenciaMin = state.potenciaMin;
-  state.pendingPotenciaMax = state.potenciaMax;
-  pendingUrlPotencia = null;
-  return true;
 }
 
 function syncFiltersToURL(){
@@ -4328,8 +4333,8 @@ function syncFiltersToURL(){
   });
 
   if(isPotenciaRangeActive(state.potenciaMin, state.potenciaMax)){
-    params.set("pot_min", String(state.potenciaMin));
-    params.set("pot_max", String(state.potenciaMax));
+    if(state.potenciaMin != null) params.set("pot_min", String(state.potenciaMin));
+    if(state.potenciaMax != null) params.set("pot_max", String(state.potenciaMax));
   }
   if(state.smartOnly) params.set("smart", "1");
   if(state.sortBy) params.set("sort", state.sortBy);
@@ -4352,22 +4357,11 @@ loadSmartSkuOptions().then(() => {
     renderMobileFilters(lastFacetCounts);
   }
 });
-loadPotenciaOptions().then(() => {
-  const appliedPot = applyPendingUrlPotencia();
-  if(!appliedPot) resetPotenciaRange();
-  // Re-render facets si ya cargó el catálogo, para que el slider tenga bounds reales
-  if(document.getElementById("filtersPanel")?.children.length){
-    renderFacets(lastFacetCounts);
-    renderChips();
-  }
-  if(appliedPot && initialPreloadDone) loadAndRender();
-});
 loadAndRender();
 
 window.addEventListener("popstate", () => {
   skipUrlSync = true;
   applyStateFromURL();
-  applyPendingUrlPotencia();
   loadAndRender().finally(() => { skipUrlSync = false; });
 });
 

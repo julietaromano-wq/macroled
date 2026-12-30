@@ -2,12 +2,12 @@
    CONFIG
    ========================================================= */
 const TS_HOST = "https://typesense.coresagroup.com";
-const TS_API_KEY = "g0oiNYY8THGuU9jnCsvqIH1X9HtvYRCR";
-const COLLECTION = "Macroled_Prueba";
+const TS_API_KEY = "wpbpJ1lMSHi0ZZlB9CHY1fktyn2LqzLJ";
+const COLLECTION = "macroled";
 const PER_PAGE = 18;
 const TYPESENSE_PAGE_SIZE = 250;
 const TYPESENSE_PAGE_CONCURRENCY = 4;
-const DOWNLOADS_CACHE_KEY = "macroled-descargas-v8";
+const DOWNLOADS_CACHE_KEY = "macroled-descargas-v9";
 const DOWNLOADS_CACHE_TTL_MS = 5 * 60 * 1000;
 
 // Qué campo del documento de producto corresponde a cada tipo de descarga.
@@ -22,17 +22,17 @@ const GENERATED_DOWNLOADS = [
 ];
 
 const TIPO_DESCARGA_CATALOGO = "Catálogo";
-const CATALOG_QUERY_BY = "nombre_typesense,descripcion,sku";
+const CATALOG_QUERY_BY = "sku";
 // Evita transferir todas las especificaciones técnicas de cada producto.
 // Esta página sólo necesita estos campos para construir sus cards y filtros.
 const PRODUCT_INCLUDE_FIELDS = [
-  "id", "nombre_typesense", "descripcion", "sku", "order", "macrofamilia", "subfamilia",
+  "id", "nombre_typesense", "nombre", "descripcion", "sku", "orden", "macrofamilia", "subfamilia",
   "rango_temperatura", "nuevo", "tipo_registro", "tipo_descarga",
   "multiimagen", "multiimage", "imagen", "imagen_portada",
   "ficha_tecnica", "garantia_link", "manual", "manual_link", "manuales", "ies_link"
 ].join(",");
 const CATALOG_INCLUDE_FIELDS = [
-  "id", "nombre_typesense", "nombre", "descripcion", "sku",
+  "id", "nombre_typesense", "nombre", "descripcion", "sku", "orden",
   "macrofamilia", "subfamilia", "nuevo", "tipo_registro", "tipo_descarga", "tipo_archivo",
   "archivo", "catalogo", "catalogo_link", "ficha_tecnica", "pdf", "url", "link",
   "paginas", "mb", "multiimagen", "multiimage", "imagen", "imagen_portada"
@@ -138,11 +138,6 @@ function isGeneralItem(it){
   return /^general$/i.test(macro) || /\bgeneral\b/i.test(nombre);
 }
 
-const CATALOGO_ORDER = [
-  "general", "proyectos", "skyline", "lineales pro", "interruptores y tomas",
-  "monaco", "lima", "tiras y perfiles", "inalambricas"
-];
-
 // Orden editorial del filtro de macrofamilias en Descargas. "General" se
 // conserva primero para los catálogos que no tienen macrofamilia asignada.
 const MACROFAMILIA_FILTER_ORDER = [
@@ -168,12 +163,6 @@ function normalizedOrderText(value){
     .replace(/[\u0300-\u036f]/g, "")
     .trim()
     .toLowerCase();
-}
-
-function catalogoOrderIndex(it){
-  const searchable = `${normalizedOrderText(it?.macrofamilia)} ${normalizedOrderText(it?.nombre)}`;
-  const index = CATALOGO_ORDER.findIndex(label => searchable.includes(label));
-  return index === -1 ? CATALOGO_ORDER.length : index;
 }
 
 function isCatalogDoc(doc){
@@ -210,7 +199,7 @@ function compareDescargables(a, b){
   const bc = isCatalogoItem(b) ? 0 : 1;
   if(ac !== bc) return ac - bc;
   if(ac === 0){
-    const orderDiff = catalogoOrderIndex(a) - catalogoOrderIndex(b);
+    const orderDiff = (Number(a.order) || 999999) - (Number(b.order) || 999999);
     if(orderDiff) return orderDiff;
     return String(a.nombre || "").localeCompare(String(b.nombre || ""), "es", { sensitivity: "base" });
   }
@@ -365,8 +354,8 @@ async function loadAllDescargables(){
   }
   try{
     const [productosRaw, porTipo] = await Promise.all([
-      fetchAllDocs("tipo_registro:=producto", "nombre_typesense,descripcion,sku", PRODUCT_INCLUDE_FIELDS),
-      fetchAllDocsSafe(`tipo_descarga:=${TIPO_DESCARGA_CATALOGO}`, CATALOG_QUERY_BY, CATALOG_INCLUDE_FIELDS)
+      fetchAllDocs("tipo_registro:=producto && publicar:=true", "sku", PRODUCT_INCLUDE_FIELDS),
+      fetchAllDocsSafe("tipo_registro:=catalogo", CATALOG_QUERY_BY, CATALOG_INCLUDE_FIELDS)
     ]);
 
     const catalogos = mergeUniqueDocs([
@@ -457,9 +446,9 @@ function expandProductos(productos){
 
     return {
       origen: "producto",
-      nombre: doc.nombre_typesense, descripcion: doc.descripcion || "",
+      nombre: doc.nombre_typesense || doc.nombre, descripcion: doc.descripcion || "",
       sku: doc.sku, macrofamilia: doc.macrofamilia, subfamilia: doc.subfamilia || null,
-      order: doc.order,
+      order: doc.orden,
       temperaturas: parseTemperaturas(doc.rango_temperatura),
       nuevo: !!doc.nuevo,
       imagen: imgs[0] || null,
@@ -489,6 +478,7 @@ function expandCatalogos(catalogos){
       : doc.tipo_descarga;
     return {
       origen: "catalogo",
+      order: doc.orden,
       nombre: doc.nombre_typesense || doc.nombre || "Catálogo",
       descripcion: doc.descripcion || "",
       sku: doc.sku || null,
@@ -715,6 +705,16 @@ function clearAllFilters(){
 
 let currentPageItems = [];
 
+function highlightSearchMatch(value){
+  const text = String(value || "");
+  const query = state.query.trim();
+  if(!query) return escAttr(text);
+  const matcher = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi");
+  return text.split(matcher).map((part, i) =>
+    i % 2 ? `<mark class="search-match">${escAttr(part)}</mark>` : escAttr(part)
+  ).join("");
+}
+
 function cardTemplate(it, idx){
   let activeIdx = it._active || 0;
   if(state.selected.tipo_descarga.size){
@@ -749,8 +749,8 @@ function cardTemplate(it, idx){
       </div>
       <div class="card-body">
         <div class="card-info">
-          <div class="card-title">${escAttr(it.nombre)}</div>
-          ${!esCatalogo && it.sku ? `<div class="card-sku-row"><span class="card-sku"><span class="card-sku-label">SKU:</span> <span class="card-sku-value">${escAttr(it.sku)}</span></span><button type="button" class="copy-sku" data-sku="${escAttr(it.sku)}" aria-label="Copiar SKU ${escAttr(it.sku)}" title="Copiar SKU">${ICON_COPY}${ICON_COPY_CHECK}<span class="copy-sku-msg" role="status" aria-live="polite">${ICON_COPY_CHECK}SKU copiado</span></button></div>` : ""}
+          <div class="card-title">${highlightSearchMatch(it.nombre)}</div>
+          ${!esCatalogo && it.sku ? `<div class="card-sku-row"><span class="card-sku"><span class="card-sku-value">${highlightSearchMatch(it.sku)}</span></span><button type="button" class="copy-sku" data-sku="${escAttr(it.sku)}" aria-label="Copiar SKU ${escAttr(it.sku)}" title="Copiar SKU">${ICON_COPY}${ICON_COPY_CHECK}<span class="copy-sku-msg" role="status" aria-live="polite">${ICON_COPY_CHECK}SKU copiado</span></button></div>` : ""}
           ${descHtml}
           ${seccionTipo}
         </div>
